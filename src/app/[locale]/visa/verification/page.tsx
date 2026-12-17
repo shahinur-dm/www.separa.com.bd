@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { ArrowLeft, Info } from "lucide-react";
+import { getVisaRecruitmentData } from "@/lib/public-data";
+import type { AppLocale } from "@/lib/utils";
+import { VerificationHubClient } from "@/components/visa/VerificationHubClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function VerificationHubPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const appLocale = (locale === "bn" ? "bn" : "en") as AppLocale;
+  const data = await getVisaRecruitmentData();
+
+  return (
+    <div className="bg-[#EFF6FF]/40 py-12">
+      <div className="mx-auto max-w-7xl px-4">
+        <Link href={`/${appLocale}/visa`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0057D9] hover:underline">
+          <ArrowLeft className="h-4 w-4" />
+          <span>{appLocale === "bn" ? "ভিসা ও চাকরি পেজে ফিরুন" : "Back to Visa & Jobs"}</span>
+        </Link>
+
+        <div className="mt-4 mb-8">
+          <h1 className="text-3xl font-extrabold text-[#062B5B] sm:text-4xl">
+            {appLocale === "bn"
+              ? "অনলাইন ভিসা ও ডকুমেন্ট যাচাই কেন্দ্র"
+              : "Online Visa & Document Verification Hub"}
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm text-[#64748B]">
+            {appLocale === "bn"
+              ? "সৌদি আরব, মালয়েশিয়া, মালদ্বীপ, সিঙ্গাপুর, কুয়েত ভিসা এবং গামকা মেডিকেল, পুলিশ ক্লিয়ারেন্স, বিএমইটি ও তাশীর যাচাইয়ের অনুমোদিত সরকারি পোর্টাল ডিরেক্টরি।"
+              : "Searchable directory of official government and authorized verification portals. Links open safely in a new browser tab."}
+          </p>
+        </div>
+
+        <div className="mb-8 flex items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-white p-4 text-xs text-[#062B5B]">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0057D9]" />
+          <p>
+            {appLocale === "bn"
+              ? "নিরাপত্তার স্বার্থে আমাদের সাইটে আপনার পাসপোর্ট নম্বর জমা নেওয়ার প্রয়োজন নেই। প্রতিটি বাটন আপনাকে সরাসরি সংশ্লিষ্ট সরকারি বা অফিশিয়াল পোর্টালে নিয়ে যাবে।"
+              : "For your privacy, we do not collect or store your passport numbers here. Clicking any button opens the official external authority portal directly in a new tab."}
+          </p>
+        </div>
+
+        <VerificationHubClient links={data.verifications || []} locale={appLocale} />
+      </div>
+    </div>
+  );
+}

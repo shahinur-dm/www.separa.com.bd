@@ -1,0 +1,282 @@
+import assert from "node:assert/strict";
+import {
+  hashPassword,
+  verifyPassword,
+  encryptBuffer,
+  decryptBuffer,
+  signToken,
+  verifySignedToken,
+  sanitizeObject,
+  stripHtml,
+} from "../src/lib/security/crypto";
+import { checkRateLimit } from "../src/lib/security/rate-limit";
+import { detectImageMimeFromMagic, processAndStoreImage } from "../src/lib/storage/media";
+import { detectPrivateDocMime, scanUploadedBuffer, storeEncryptedPrivateDoc, readEncryptedPrivateDoc } from "../src/lib/storage/private-docs";
+import {
+  localizeField,
+  formatCurrency,
+  buildWhatsAppUrl,
+  generateReferenceNumber,
+  slugify,
+} from "../src/lib/utils";
+import { DEFAULT_ROLES, hasPermission } from "../src/lib/auth/permissions";
+import { connectDB, disconnectDB } from "../src/lib/db";
+import { seedInitialDatabase } from "../src/lib/seed-data";
+import {
+  Service,
+  TeamMember,
+  Accreditation,
+  VerificationLink,
+  UmrahPackage,
+  BookingRequest,
+  CustomPackageRequest,
+  HajjRegistration,
+  JobApplication,
+  EmployerDemand,
+  Inquiry,
+  PrivateDocument,
+  AdminUser,
+  MediaAsset,
+} from "../src/models";
+import sharp from "sharp";
+
+async function runTests() {
+  let passed = 0;
+  const test = async (name: string, fn: () => Promise<void> | void) => {
+    try {
+      await fn();
+      passed += 1;
+      console.log(`  PASS: ${name}`);
+    } catch (err) {
+      console.error(`  FAIL: ${name}`, err);
+      process.exitCode = 1;
+    }
+  };
+
+  console.log("=== UNIT TESTS ===");
+
+  await test("Password hashing & verification (scrypt)", async () => {
+    const hash = await hashPassword("StrongPass!2026");
+    assert.ok(hash.startsWith("scrypt:"));
+    assert.equal(await verifyPassword("StrongPass!2026", hash), true);
+    assert.equal(await verifyPassword("WrongPass", hash), false);
+  });
+
+  await test("AES-256-GCM encryption & decryption for private documents", () => {
+    const plain = Buffer.from("Sensitive NID & Passport Payload 123456");
+    const { encrypted, iv, authTag } = encryptBuffer(plain);
+    assert.equal(encrypted.equals(plain), false);
+    const decrypted = decryptBuffer(encrypted, iv, authTag);
+    assert.equal(decrypted.toString("utf8"), plain.toString("utf8"));
+  });
+
+  await test("Short-lived token signing & tamper rejection", () => {
+    const secret = "test-secret-1234567890123456789012";
+    const token = signToken({ docId: "abc", adminId: "u1" }, 120, secret);
+    const valid = verifySignedToken<{ docId: string; adminId: string }>(token, secret);
+    assert.equal(valid?.docId, "abc");
+    assert.equal(verifySignedToken(`${token.slice(0, -2)}xx`, secret), null);
+  });
+
+  await test("NoSQL operator & prototype sanitization + HTML strip", () => {
+    const dirty = { name: "Test", $gt: "", nested: { $ne: null, safe: 1, "a.b": 2 } };
+    const clean = sanitizeObject(dirty) as Record<string, unknown>;
+    assert.equal("$gt" in clean, false);
+    assert.equal((clean.nested as Record<string, unknown>).safe, 1);
+    assert.equal("$ne" in (clean.nested as Record<string, unknown>), false);
+    assert.equal("a.b" in (clean.nested as Record<string, unknown>), false);
+    assert.equal(stripHtml("<script>x</script><b>Hello</b>"), "xHello");
+  });
+
+  await test("Rate limiting enforcement", () => {
+    const key = `test-rl-${Date.now()}`;
+    assert.equal(checkRateLimit(key, 2, 10000).allowed, true);
+    assert.equal(checkRateLimit(key, 2, 10000).allowed, true);
+    assert.equal(checkRateLimit(key, 2, 10000).allowed, false);
+  });
+
+  await test("Magic byte detection & executable rejection", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const pdf = Buffer.from("%PDF-1.7 sample");
+    const exe = Buffer.from([0x4d, 0x5a, 0x90, 0x00]);
+    assert.equal(detectImageMimeFromMagic(png), "image/png");
+    assert.equal(detectImageMimeFromMagic(exe), null);
+    assert.equal(detectPrivateDocMime(pdf), "application/pdf");
+    assert.equal((await scanUploadedBuffer(exe, "application/pdf")).clean, false);
+    assert.equal((await scanUploadedBuffer(pdf, "application/pdf")).clean, true);
+  });
+
+  await test("Sharp image optimization preserves aspect ratio & creates WebP/AVIF/Thumb", async () => {
+    process.env.UPLOAD_DIR = "./storage/test-uploads";
+    const samplePng = await sharp({
+      create: { width: 800, height: 400, channels: 3, background: { r: 0, g: 87, b: 217 } },
+    })
+      .png()
+      .toBuffer();
+    const res = await processAndStoreImage(samplePng, "sample.png", "image/png");
+    assert.ok(res.url.endsWith(".webp"));
+    assert.ok(res.avifUrl.endsWith(".avif"));
+    assert.ok(res.thumbnailUrl.endsWith("-thumb.webp"));
+    assert.equal(res.width, 800);
+    assert.equal(res.height, 400);
+  });
+
+  await test("Localization, Currency, WhatsApp URL & RBAC Permissions", () => {
+    assert.equal(localizeField({ en: "Hajj 2028", bn: "" }, "bn"), "Hajj 2028");
+    assert.equal(localizeField({ en: "Hajj 2028", bn: "হজ ২০২৮" }, "bn"), "হজ ২০২৮");
+    assert.ok(formatCurrency(150000, "BDT", "en").includes("150,000"));
+    assert.equal(
+      buildWhatsAppUrl("+880 1805-051199", "Hello DAC-JED"),
+      "https://wa.me/8801805051199?text=Hello%20DAC-JED"
+    );
+    assert.match(generateReferenceNumber("bkg"), /^BKG-\d{8}-[A-F0-9]{6}$/);
+    assert.equal(slugify("Hajj 2028 — Package 1!"), "hajj-2028-package-1");
+
+    const superAdmin = DEFAULT_ROLES.find((r) => r.slug === "super-admin")!;
+    const support = DEFAULT_ROLES.find((r) => r.slug === "support-staff")!;
+    assert.equal(hasPermission(superAdmin.permissions, "access_private_docs"), true);
+    assert.equal(hasPermission(support.permissions, "delete"), false);
+  });
+
+  console.log("\n=== MONGODB INTEGRATION TESTS ===");
+  process.env.USE_IN_MEMORY_DB = "true";
+  process.env.PRIVATE_STORAGE_DIR = "./storage/test-private";
+  await connectDB();
+
+  await test("Idempotent database seed & blueprint counts", async () => {
+    await seedInitialDatabase();
+    const secondRun = await seedInitialDatabase();
+    assert.equal(secondRun.seeded, false);
+    assert.equal(await Service.countDocuments(), 8);
+    assert.equal(await TeamMember.countDocuments(), 12);
+    assert.equal(await Accreditation.countDocuments(), 5);
+    assert.equal(await VerificationLink.countDocuments(), 9);
+    assert.ok((await UmrahPackage.countDocuments()) >= 3);
+    assert.ok((await MediaAsset.countDocuments()) >= 2);
+  });
+
+  await test("Umrah package + Booking + Admin status update persistence", async () => {
+    const pkg = await UmrahPackage.create({
+      title: { en: "Integration Umrah", bn: "ইন্টিগ্রেশন ওমরাহ" },
+      slug: `test-umrah-${Date.now()}`,
+      category: "14-day",
+      durationDays: 14,
+      price: 155000,
+      isPublished: true,
+    });
+    const booking = await BookingRequest.create({
+      referenceNumber: generateReferenceNumber("BKG"),
+      bookingType: "umrah",
+      itemId: String(pkg._id),
+      itemSlug: pkg.slug,
+      itemTitle: pkg.title.en,
+      customerName: "Tariq Ahmed",
+      phone: "+8801711000000",
+      travelersCount: 2,
+      status: "New",
+    });
+    assert.match(booking.referenceNumber, /^BKG-/);
+
+    const updated = await BookingRequest.findByIdAndUpdate(
+      booking._id,
+      { $set: { status: "Confirmed", adminNotes: "Verified by desk" } },
+      { new: true }
+    );
+    assert.equal(updated?.status, "Confirmed");
+    assert.equal(updated?.adminNotes, "Verified by desk");
+  });
+
+  await test("CustomPackageRequest, EmployerDemand, JobApplication & Inquiry persistence", async () => {
+    const custom = await CustomPackageRequest.create({
+      referenceNumber: generateReferenceNumber("CUM"),
+      packageType: "umrah",
+      fullName: "Nadia Rahman",
+      phone: "+8801811223344",
+      durationDays: 14,
+      adults: 2,
+      children: 1,
+      makkahDistanceMeters: 500,
+      madinahDistanceMeters: 400,
+    });
+    assert.equal(custom.makkahDistanceMeters, 500);
+
+    const demand = await EmployerDemand.create({
+      referenceNumber: generateReferenceNumber("EMP"),
+      companyName: "Resort Partner MV",
+      country: "Maldives",
+      contactPerson: "Hassan",
+      email: "hr@resort.mv",
+      phoneOrWhatsapp: "+9607778889",
+      jobCategory: "Housekeeping",
+      workerPreset: "20",
+      requiredWorkers: 20,
+    });
+    assert.equal(demand.requiredWorkers, 20);
+
+    const jobApp = await JobApplication.create({
+      referenceNumber: generateReferenceNumber("JOB"),
+      jobTitle: "Waiter",
+      countrySlug: "kuwait",
+      applicantName: "Sajib Mia",
+      mobile: "+8801611002233",
+    });
+    assert.equal(jobApp.status, "New");
+
+    const inquiry = await Inquiry.create({
+      referenceNumber: generateReferenceNumber("INQ"),
+      name: "Kamal Hossain",
+      phone: "+8801911000011",
+      message: "Need Hajj 2028 info",
+    });
+    assert.equal(inquiry.status, "New");
+  });
+
+  await test("Encrypted PrivateDocument storage & authorized decryption", async () => {
+    const fakePdf = Buffer.from("%PDF-1.4\nPrivate Passport Scan Content");
+    const stored = await storeEncryptedPrivateDoc({
+      buffer: fakePdf,
+      originalName: "passport-scan.pdf",
+      claimedMime: "application/pdf",
+    });
+    const privDoc = await PrivateDocument.create({
+      ...stored,
+      originalName: "passport-scan.pdf",
+      documentType: "passport",
+      ownerRefType: "HajjRegistration",
+      consentGiven: true,
+      consentAt: new Date(),
+      retentionUntil: new Date(Date.now() + 86400000),
+    });
+    const reg = await HajjRegistration.create({
+      referenceNumber: generateReferenceNumber("HREG"),
+      stepStage: "pre-registration",
+      fullName: "Mahmudul Hasan",
+      phone: "+8801700112233",
+      consentGiven: true,
+      consentAt: new Date(),
+      privateDocumentIds: [privDoc._id],
+    });
+    assert.equal(reg.privateDocumentIds.length, 1);
+    const decrypted = await readEncryptedPrivateDoc(privDoc.storageKey, privDoc.iv, privDoc.authTag);
+    assert.ok(decrypted.toString("utf8").includes("Private Passport Scan Content"));
+  });
+
+  await test("AdminUser credential hashing & verification", async () => {
+    const admin = await AdminUser.create({
+      name: "Test Admin",
+      email: `testadmin-${Date.now()}@example.com`,
+      passwordHash: await hashPassword("AdminPass123!"),
+      roleSlug: "super-admin",
+      roleName: "Super Admin",
+    });
+    assert.equal(await verifyPassword("AdminPass123!", admin.passwordHash), true);
+  });
+
+  await disconnectDB();
+  console.log(`\nALL ${passed} UNIT & INTEGRATION TESTS COMPLETED.`);
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

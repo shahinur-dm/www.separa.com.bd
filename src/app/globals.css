@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --brand-primary: #0057D9;
+  --brand-navy: #062B5B;
+  --brand-royal: #2563EB;
+  --brand-white: #FFFFFF;
+  --brand-light-blue: #EFF6FF;
+  --text-main: #0F172A;
+  --text-secondary: #64748B;
+  --border-subtle: #E2E8F0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-bn {
+  font-family: var(--font-hind-siliguri), "Hind Siliguri", sans-serif;
+  line-height: 1.65;
+}
+
+.font-en {
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
+}
+
+@keyframes introFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-intro-logo {
+  animation: introFadeIn 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-intro-logo {
+    animation: none;
+  }
+}
