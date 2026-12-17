@@ -17,8 +17,8 @@ next-env.d.ts
 .env.production.local
 
 # Storage & User Uploads
-storage/
-public/uploads/
+/storage/
+/public/uploads/
 
 # Testing
 coverage/
