@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { StaggerGrid, StaggerItem, ScrollReveal } from "@/components/shared/ScrollReveal";
 import {
   Landmark,
   MoonStar,
@@ -56,40 +58,42 @@ export function QuickServiceGrid({
     const Icon = ICONS[s.iconName || "Landmark"] || Landmark;
     const href = `/${locale}${s.href.startsWith("/") ? s.href : `/${s.href}`}`;
     return (
-      <Link
-        key={s._id}
-        href={href}
-        className={`group relative flex flex-col justify-end overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B] p-6 text-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#2563EB] hover:shadow-lg ${
-          tall ? "min-h-[210px]" : "min-h-[185px]"
-        }`}
-      >
-        {s.imageUrl && (
-          <img
-            src={s.imageUrl}
-            alt={localizeField(s.title, locale)}
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-500 group-hover:scale-105"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#062B5B] via-[#062B5B]/75 to-[#062B5B]/25" />
+      <StaggerItem key={s._id}>
+        <Link
+          href={href}
+          className={`group relative flex h-full flex-col justify-end overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B] p-6 text-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#2563EB] hover:shadow-xl ${
+            tall ? "min-h-[210px]" : "min-h-[185px]"
+          }`}
+        >
+          {s.imageUrl && (
+            <Image
+              src={s.imageUrl}
+              alt={localizeField(s.title, locale)}
+              fill
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              className="object-cover opacity-60 transition-transform duration-500 group-hover:scale-105"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#062B5B] via-[#062B5B]/75 to-[#062B5B]/25" />
 
-        <div className="relative z-10 flex items-start justify-between gap-3">
-          <div>
-            <span className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-blue-100 backdrop-blur-xs">
-              <Icon className="h-5 w-5" />
+          <div className="relative z-10 flex items-start justify-between gap-3">
+            <div>
+              <span className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-blue-100 backdrop-blur-xs">
+                <Icon className="h-5 w-5" />
+              </span>
+              <h3 className="text-lg font-bold leading-snug text-white sm:text-xl">
+                {localizeField(s.title, locale)}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-blue-100 sm:text-sm">
+                {localizeField(s.description, locale)}
+              </p>
+            </div>
+            <span className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-transform group-hover:translate-x-1">
+              <ArrowRight className="h-4 w-4" />
             </span>
-            <h3 className="text-lg font-bold leading-snug text-white sm:text-xl">
-              {localizeField(s.title, locale)}
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-blue-100 sm:text-sm">
-              {localizeField(s.description, locale)}
-            </p>
           </div>
-          <span className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-transform group-hover:translate-x-1">
-            <ArrowRight className="h-4 w-4" />
-          </span>
-        </div>
-      </Link>
+        </Link>
+      </StaggerItem>
     );
   };
 
@@ -111,26 +115,27 @@ export function QuickServiceGrid({
         <div className="space-y-4">
           {/* Row 1: 2 Columns (Hajj Package, Umrah Package) */}
           {row1.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2">
+            <StaggerGrid className="grid gap-4 md:grid-cols-2">
               {row1.map((s) => renderCard(s, true))}
-            </div>
+            </StaggerGrid>
           )}
 
           {/* Row 2: 3 Columns (Visa Information, Company Activities & Video Gallery, Special Air Ticket) */}
           {row2.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-3">
+            <StaggerGrid className="grid gap-4 md:grid-cols-3">
               {row2.map((s) => renderCard(s, false))}
-            </div>
+            </StaggerGrid>
           )}
 
           {/* Row 3: 2 Columns (Tour Package, Medical Information) */}
           {row3.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2">
+            <StaggerGrid className="grid gap-4 md:grid-cols-2">
               {row3.map((s) => renderCard(s, false))}
-            </div>
+            </StaggerGrid>
           )}
 
           {/* Bottom: Full-width VISA CHECK Action */}
+          <ScrollReveal>
           {row4.map((s) => {
             const href = `/${locale}${s.href.startsWith("/") ? s.href : `/${s.href}`}`;
             return (
@@ -159,6 +164,7 @@ export function QuickServiceGrid({
               </Link>
             );
           })}
+          </ScrollReveal>
         </div>
       </div>
     </section>

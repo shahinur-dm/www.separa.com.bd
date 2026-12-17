@@ -31,9 +31,11 @@ import {
   Accreditation,
   PageContent,
   SEOSettings,
+  PageConfig,
   PERMISSION_KEYS,
 } from "@/models";
 import { ensureDemoImages } from "./seed-assets";
+import { DEFAULT_PAGE_CONFIGS } from "./page-config-defaults";
 
 export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
   await connectDB();
@@ -72,6 +74,14 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
   // Check if settings already seeded
   const settingsCount = await WebsiteSettings.countDocuments();
   if (settingsCount > 0) {
+    // Non-destructive additive migration for PageConfig if newly introduced
+    for (const cfg of DEFAULT_PAGE_CONFIGS) {
+      await PageConfig.updateOne(
+        { pageKey: cfg.pageKey },
+        { $setOnInsert: { ...cfg, status: "published", isPublished: true, hasUnpublishedChanges: false } },
+        { upsert: true }
+      );
+    }
     return { seeded: false };
   }
 
@@ -233,6 +243,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
   // 5. Banners (5 Slides)
   await Banner.insertMany([
     {
+      serviceKey: "hajj",
       badgeText: { en: "HAJJ 2028 PRE-REGISTRATION", bn: "হজ ২০২৮ প্রাক-নিবন্ধন" },
       heading: {
         en: "Sacred Hajj 2028 Packages With Experienced Muallim & Shariah Guidance",
@@ -244,6 +255,9 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       },
       desktopImage: "/images/demo/hero-hajj.webp",
       mobileImage: "/images/demo/hero-hajj.webp",
+      focalPosition: "center",
+      overlayColor: "#062B5B",
+      overlayOpacity: 0.54,
       primaryCtaLabel: { en: "Explore Packages", bn: "প্যাকেজ দেখুন" },
       primaryCtaUrl: "/hajj",
       secondaryCtaLabel: { en: "WhatsApp Inquiry", bn: "হোয়াটসঅ্যাপ জিজ্ঞাসা" },
@@ -256,6 +270,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       isActive: true,
     },
     {
+      serviceKey: "umrah",
       badgeText: { en: "UMRAH PACKAGES", bn: "ওমরাহ প্যাকেজসমূহ" },
       heading: {
         en: "14-Day & Custom Umrah Packages With Complete Spiritual Care",
@@ -267,6 +282,9 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       },
       desktopImage: "/images/demo/hero-umrah.webp",
       mobileImage: "/images/demo/hero-umrah.webp",
+      focalPosition: "center",
+      overlayColor: "#062B5B",
+      overlayOpacity: 0.54,
       primaryCtaLabel: { en: "Explore Umrah", bn: "ওমরাহ দেখুন" },
       primaryCtaUrl: "/umrah",
       secondaryCtaLabel: { en: "Build Custom Plan", bn: "কাস্টম প্ল্যান তৈরি করুন" },
@@ -275,6 +293,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       isActive: true,
     },
     {
+      serviceKey: "air-tickets",
       badgeText: { en: "EXPAT & UMRAH AIR FARES", bn: "প্রবাসী ও ওমরাহ এয়ার টিকেট" },
       heading: {
         en: "Expat Special Air Fares & Umrah Group Tickets With Official Receipt",
@@ -286,6 +305,9 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       },
       desktopImage: "/images/demo/hero-airticket.webp",
       mobileImage: "/images/demo/hero-airticket.webp",
+      focalPosition: "center",
+      overlayColor: "#062B5B",
+      overlayOpacity: 0.54,
       primaryCtaLabel: { en: "View Special Fares", bn: "স্পেশাল ফেয়ার দেখুন" },
       primaryCtaUrl: "/air-tickets",
       secondaryCtaLabel: { en: "WhatsApp Inquiry", bn: "হোয়াটসঅ্যাপ জিজ্ঞাসা" },
@@ -294,6 +316,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       isActive: true,
     },
     {
+      serviceKey: "visa",
       badgeText: { en: "SEPARA OVERSEAS RECRUITMENT", bn: "সিপারা ওভারসিজ রিক্রুটমেন্ট" },
       heading: {
         en: "Verified Overseas Job Opportunities & B2B Employer Recruitment",
@@ -305,6 +328,9 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       },
       desktopImage: "/images/demo/hero-overseas.webp",
       mobileImage: "/images/demo/hero-overseas.webp",
+      focalPosition: "center",
+      overlayColor: "#062B5B",
+      overlayOpacity: 0.54,
       primaryCtaLabel: { en: "Browse Overseas Jobs", bn: "বিদেশে চাকরি দেখুন" },
       primaryCtaUrl: "/visa",
       secondaryCtaLabel: { en: "Visa Check Hub", bn: "ভিসা চেক হাব" },
@@ -313,6 +339,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       isActive: true,
     },
     {
+      serviceKey: "tours",
       badgeText: { en: "DOMESTIC & INTERNATIONAL TOURS", bn: "দেশীয় ও আন্তর্জাতিক ট্যুর" },
       heading: {
         en: "Curated Domestic & International Holiday Packages",
@@ -324,6 +351,9 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       },
       desktopImage: "/images/demo/hero-tours.webp",
       mobileImage: "/images/demo/hero-tours.webp",
+      focalPosition: "center",
+      overlayColor: "#062B5B",
+      overlayOpacity: 0.52,
       primaryCtaLabel: { en: "Explore Tours", bn: "ট্যুর প্যাকেজ দেখুন" },
       primaryCtaUrl: "/tours",
       secondaryCtaLabel: { en: "WhatsApp Inquiry", bn: "হোয়াটসঅ্যাপ জিজ্ঞাসা" },
@@ -575,8 +605,8 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
         en: "Demonstration VIP specification; confirmed upon 2028 Hajj policy announcement.",
         bn: "ডেমো ভিআইপি বিবরণ; ২০২৮ হজ নীতিমালা ঘোষণার পর চূড়ান্ত হবে।",
       },
-      coverImage: "/images/demo/hero-hajj.webp",
-      galleryImages: ["/images/demo/hero-hajj.webp"],
+      coverImage: "/images/demo/hajj-hotel.webp",
+      galleryImages: ["/images/demo/hajj-hotel.webp", "/images/demo/hero-hajj.webp"],
       isFeatured: false,
       isPublished: true,
       displayOrder: 3,
@@ -1258,7 +1288,7 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
         bn: "হাউসকিপিং, স্টুয়ার্ড, ফুড অ্যান্ড বেভারেজ ও ইঞ্জিনিয়ারিং কর্মী নিয়োগকারী শীর্ষ রিসোর্ট গ্রুপ।",
       },
       deploymentSummary: { en: "Demonstration partner profile — update with verified deployment records", bn: "ডেমো পার্টনার প্রোফাইল — প্রকৃত তথ্যের মাধ্যমে আপডেটযোগ্য" },
-      images: ["/images/demo/gallery-deployment.webp"],
+      images: ["/images/demo/overseas-hospitality.webp"],
       isFeatured: true,
       displayOrder: 1,
       isDemo: true,
@@ -1889,6 +1919,15 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       canonicalPath: "/umrah",
     },
   ]);
+
+  // 23. Page Configs (for Admin Page Management)
+  for (const cfg of DEFAULT_PAGE_CONFIGS) {
+    await PageConfig.updateOne(
+      { pageKey: cfg.pageKey },
+      { $setOnInsert: { ...cfg, status: "published", isPublished: true, hasUnpublishedChanges: false } },
+      { upsert: true }
+    );
+  }
 
   return { seeded: true };
 }

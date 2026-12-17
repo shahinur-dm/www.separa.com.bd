@@ -1,17 +1,28 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
-import { ChevronLeft, ChevronRight, Pause, Play, ArrowRight, MessageCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { buildWhatsAppUrl, localizeField, type AppLocale, type LocalizedText } from "@/lib/utils";
+import {
+  ServiceSearchPanel,
+  type SearchActionSlot,
+  type SearchCatalogData,
+  type ServiceTabKey,
+} from "@/components/search/ServiceSearchPanel";
 
 export interface BannerDTO {
   _id: string;
+  serviceKey?: ServiceTabKey;
   badgeText?: LocalizedText;
   heading: LocalizedText;
   description?: LocalizedText;
   desktopImage: string;
   mobileImage?: string;
+  focalPosition?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
   primaryCtaLabel?: LocalizedText;
   primaryCtaUrl?: string;
   secondaryCtaLabel?: LocalizedText;
@@ -23,153 +34,285 @@ interface HeroSliderProps {
   banners: BannerDTO[];
   locale: AppLocale;
   whatsappNumber: string;
+  catalog: SearchCatalogData;
 }
 
-export function HeroSlider({ banners, locale, whatsappNumber }: HeroSliderProps) {
+const VALID_SERVICES: ServiceTabKey[] = [
+  "hajj",
+  "umrah",
+  "visa",
+  "air-tickets",
+  "tours",
+  "medical",
+];
+
+function inferServiceFromBanner(banner?: BannerDTO): ServiceTabKey {
+  if (banner?.serviceKey && VALID_SERVICES.includes(banner.serviceKey)) {
+    return banner.serviceKey;
+  }
+  const url = `${banner?.primaryCtaUrl || ""} ${banner?.secondaryCtaUrl || ""}`.toLowerCase();
+  if (url.includes("umrah")) return "umrah";
+  if (url.includes("air-ticket")) return "air-tickets";
+  if (url.includes("visa")) return "visa";
+  if (url.includes("tour")) return "tours";
+  if (url.includes("medical")) return "medical";
+  return "hajj";
+}
+
+function mapObjectPosition(focal?: string): string {
+  switch (focal) {
+    case "top":
+      return "object-top";
+    case "bottom":
+      return "object-bottom";
+    case "left":
+      return "object-left";
+    case "right":
+      return "object-right";
+    default:
+      return "object-center";
+  }
+}
+
+export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSliderProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [userLockedService, setUserLockedService] = useState<ServiceTabKey | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const count = banners.length;
 
   useEffect(() => {
-    if (paused || count <= 1) return;
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return;
+    if (paused || userLockedService !== null || count <= 1 || prefersReducedMotion) return;
 
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % count);
-    }, 6000);
+    }, 6500);
     return () => clearInterval(timer);
-  }, [paused, count]);
+  }, [paused, userLockedService, count, prefersReducedMotion]);
 
   if (count === 0) return null;
   const active = banners[index]!;
 
-  const primaryHref = active.primaryCtaUrl?.startsWith("http")
-    ? active.primaryCtaUrl
-    : `/${locale}${active.primaryCtaUrl || "/hajj"}`;
+  const activeService: ServiceTabKey = userLockedService ?? inferServiceFromBanner(active);
+
+  const isPrimaryWhatsapp = active.primaryCtaUrl === "whatsapp";
+  const primarySlot: SearchActionSlot | undefined = active.primaryCtaLabel
+    ? {
+        label: localizeField(active.primaryCtaLabel, locale, "Explore Packages"),
+        href: isPrimaryWhatsapp
+          ? buildWhatsAppUrl(
+              whatsappNumber,
+              localizeField(active.whatsappMessage, locale, localizeField(active.heading, locale))
+            )
+          : active.primaryCtaUrl || "/hajj",
+        isWhatsapp: isPrimaryWhatsapp,
+        isExternal: Boolean(active.primaryCtaUrl?.startsWith("http")),
+      }
+    : {
+        label: locale === "bn" ? "প্যাকেজ দেখুন" : "Explore Packages",
+        href: `/${activeService === "medical" ? "medical-support" : activeService}`,
+      };
 
   const isSecondaryWhatsapp = active.secondaryCtaUrl === "whatsapp" || !active.secondaryCtaUrl;
-  const secondaryHref = isSecondaryWhatsapp
-    ? buildWhatsAppUrl(
-        whatsappNumber,
-        localizeField(active.whatsappMessage, locale, localizeField(active.heading, locale))
-      )
-    : active.secondaryCtaUrl!.startsWith("http")
-      ? active.secondaryCtaUrl!
-      : `/${locale}${active.secondaryCtaUrl}`;
+  const rightSlot: SearchActionSlot = {
+    label: localizeField(
+      active.secondaryCtaLabel,
+      locale,
+      locale === "bn" ? "হোয়াটসঅ্যাপে জিজ্ঞাসা করুন" : "WhatsApp Inquiry"
+    ),
+    href: isSecondaryWhatsapp
+      ? buildWhatsAppUrl(
+          whatsappNumber,
+          localizeField(active.whatsappMessage, locale, localizeField(active.heading, locale))
+        )
+      : active.secondaryCtaUrl || "/visa/verification",
+    isWhatsapp: isSecondaryWhatsapp,
+    isExternal: Boolean(active.secondaryCtaUrl?.startsWith("http")),
+  };
+
+  const focalClass = mapObjectPosition(active.focalPosition);
+  const overlayColor = active.overlayColor || "#062B5B";
+  const overlayOpacity =
+    typeof active.overlayOpacity === "number" ? active.overlayOpacity : 0.54;
+
+  const handlePrev = () => setIndex((prev) => (prev - 1 + count) % count);
+  const handleNext = () => setIndex((prev) => (prev + 1) % count);
 
   return (
     <section
-      aria-label="Featured Services Slider"
-      className="relative overflow-hidden bg-[#062B5B] text-white"
+      aria-label={locale === "bn" ? "প্রধান সেবা ব্যানার ও অনুসন্ধান" : "Featured Services Hero"}
+      className="relative bg-white pb-6 sm:pb-10"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") handlePrev();
+        if (e.key === "ArrowRight") handleNext();
+      }}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+        const delta = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(delta) > 48) {
+          if (delta > 0) handlePrev();
+          else handleNext();
+        }
+      }}
     >
-      <div className="relative mx-auto min-h-[460px] max-w-7xl px-4 py-14 sm:min-h-[520px] sm:py-20 lg:flex lg:items-center">
-        {/* Background Slide Image */}
-        <img
-          src={active.desktopImage}
-          alt={localizeField(active.heading, locale)}
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover opacity-35 transition-opacity duration-500"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#062B5B] via-[#062B5B]/85 to-[#0057D9]/45" />
-
-        <div className="relative z-10 max-w-3xl space-y-5">
-          {active.badgeText && (
-            <span className="inline-flex items-center rounded-full border border-blue-300/35 bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-blue-100 backdrop-blur-xs">
-              {localizeField(active.badgeText, locale)}
-            </span>
-          )}
-
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-            {localizeField(active.heading, locale)}
-          </h1>
-
-          {active.description && (
-            <p className="max-w-2xl text-base leading-relaxed text-blue-100 sm:text-lg">
-              {localizeField(active.description, locale)}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link
-              href={primaryHref}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#0057D9] shadow-lg transition-colors hover:bg-[#EFF6FF]"
+      {/* Full-width edge-to-edge background banner */}
+      <div className="relative overflow-hidden bg-[#062B5B] text-white">
+        <div className="relative min-h-[380px] sm:min-h-[430px] lg:min-h-[470px]">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={active._id}
+              initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 1.03 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0.25 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0"
             >
-              <span>{localizeField(active.primaryCtaLabel, locale, "Explore Packages")}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+              <Image
+                src={active.desktopImage}
+                alt={localizeField(active.heading, locale)}
+                fill
+                priority={index === 0}
+                sizes="100vw"
+                className={`${
+                  active.mobileImage && active.mobileImage !== active.desktopImage
+                    ? "hidden md:block"
+                    : "block"
+                } object-cover ${focalClass}`}
+              />
+              {active.mobileImage && active.mobileImage !== active.desktopImage && (
+                <Image
+                  src={active.mobileImage}
+                  alt={localizeField(active.heading, locale)}
+                  fill
+                  priority={index === 0}
+                  sizes="100vw"
+                  className={`block md:hidden object-cover ${focalClass}`}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
 
-            {isSecondaryWhatsapp ? (
-              <a
-                href={secondaryHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#15803D] px-6 py-3.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#166534]"
+          {/* Configurable tint + legibility gradient */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ backgroundColor: overlayColor, opacity: overlayOpacity }}
+          />
+          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#062B5B]/40 via-transparent to-[#062B5B]/80" />
+
+          {/* Centered Editorial Content */}
+          <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-4 pb-28 pt-10 text-center sm:pb-36 sm:pt-14 lg:pb-40 lg:pt-16">
+            {active.badgeText && (
+              <motion.span
+                key={`badge-${active._id}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35 }}
+                className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-50 backdrop-blur-xs"
               >
-                <MessageCircle className="h-4 w-4" />
-                <span>{localizeField(active.secondaryCtaLabel, locale, "WhatsApp Inquiry")}</span>
-              </a>
-            ) : (
-              <Link
-                href={secondaryHref}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/20"
+                {localizeField(active.badgeText, locale)}
+              </motion.span>
+            )}
+
+            <motion.h1
+              key={`h1-${active._id}`}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.04 }}
+              className="mt-3 max-w-4xl text-balance text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm sm:text-4xl lg:text-[46px]"
+            >
+              {localizeField(active.heading, locale)}
+            </motion.h1>
+
+            {active.description && (
+              <motion.p
+                key={`desc-${active._id}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.08 }}
+                className="mt-3 max-w-2xl text-sm leading-relaxed text-blue-50/95 sm:text-base lg:text-lg"
               >
-                <span>{localizeField(active.secondaryCtaLabel, locale)}</span>
-              </Link>
+                {localizeField(active.description, locale)}
+              </motion.p>
+            )}
+
+            {/* Slider Controls neatly positioned without obstructing center text or search overlap */}
+            {count > 1 && (
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <div
+                  className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 backdrop-blur-xs"
+                  role="tablist"
+                  aria-label="Slide pagination"
+                >
+                  {banners.map((b, i) => (
+                    <button
+                      key={b._id}
+                      type="button"
+                      role="tab"
+                      aria-selected={i === index}
+                      aria-label={`Slide ${i + 1}: ${localizeField(b.heading, locale)}`}
+                      onClick={() => setIndex(i)}
+                      className={`h-2 rounded-full transition-all ${
+                        i === index ? "w-7 bg-white" : "w-2 bg-white/45 hover:bg-white/80"
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPaused((p) => !p)}
+                    aria-label={paused ? "Resume slider" : "Pause slider"}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrev}
+                    aria-label="Previous slide"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    aria-label="Next slide"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
+      </div>
 
-        {/* Controls */}
-        {count > 1 && (
-          <div className="relative z-10 mt-10 flex items-center justify-between gap-4 lg:absolute lg:bottom-6 lg:left-4 lg:right-4 lg:mt-0">
-            <div className="flex items-center gap-2" role="tablist" aria-label="Slide pagination">
-              {banners.map((b, i) => (
-                <button
-                  key={b._id}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === index}
-                  aria-label={`Slide ${i + 1}`}
-                  onClick={() => setIndex(i)}
-                  className={`h-2.5 rounded-full transition-all ${
-                    i === index ? "w-8 bg-white" : "w-2.5 bg-white/40 hover:bg-white/70"
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                aria-label={paused ? "Resume slider" : "Pause slider"}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
-              >
-                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndex((prev) => (prev - 1 + count) % count)}
-                aria-label="Previous slide"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndex((prev) => (prev + 1) % count)}
-                aria-label="Next slide"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
+      {/* Overlapping Floating Service Tabs & Search Panel */}
+      <div className="relative z-20 mx-auto -mt-20 max-w-6xl px-4 sm:-mt-28 lg:-mt-28">
+        <ServiceSearchPanel
+          locale={locale}
+          activeService={activeService}
+          catalog={catalog}
+          leftAction={primarySlot}
+          rightAction={rightSlot}
+          searchButtonLabel={locale === "bn" ? "অনুসন্ধান করুন" : "Search"}
+          onUserInteract={() => {
+            if (userLockedService === null) {
+              setUserLockedService(activeService);
+            }
+            setPaused(true);
+          }}
+        />
       </div>
     </section>
   );

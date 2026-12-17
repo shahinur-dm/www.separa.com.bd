@@ -1,7 +1,18 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Plane, MessageCircle, Share2, Copy, Check, Eye, X, CalendarCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Plane,
+  MessageCircle,
+  Share2,
+  Copy,
+  Check,
+  Eye,
+  X,
+  CalendarCheck,
+  RotateCcw,
+} from "lucide-react";
 import { Badge, Button, Input, Select } from "@/components/ui/primitives";
 import { BookingModal } from "@/components/forms/BookingModal";
 import {
@@ -41,19 +52,52 @@ export function AirTicketsClient({
   locale,
   whatsappNumber,
   initialCategory = "all",
+  initialOrigin = "",
+  initialDestination = "",
+  initialDepartureDate = "",
+  initialReturnDate = "",
+  initialAirline = "",
+  initialRoute = "",
 }: {
   tickets: AirTicketDTO[];
   locale: AppLocale;
   whatsappNumber: string;
   initialCategory?: "all" | "expat" | "umrah";
+  initialOrigin?: string;
+  initialDestination?: string;
+  initialDepartureDate?: string;
+  initialReturnDate?: string;
+  initialAirline?: string;
+  initialRoute?: string;
 }) {
   const [categoryTab, setCategoryTab] = useState<"all" | "expat" | "umrah">(initialCategory);
-  const [airlineFilter, setAirlineFilter] = useState("all");
-  const [routeFilter, setRouteFilter] = useState("all");
-  const [dateFilter, setDateFilter] = useState("");
+  const [airlineFilter, setAirlineFilter] = useState(initialAirline || "all");
+  const [routeFilter, setRouteFilter] = useState(initialRoute || "all");
+  const [originFilter, setOriginFilter] = useState(initialOrigin || "");
+  const [destFilter, setDestFilter] = useState(initialDestination || "");
+  const [dateFilter, setDateFilter] = useState(initialDepartureDate || "");
+  const [returnFilter, setReturnFilter] = useState(initialReturnDate || "");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [detailTicket, setDetailTicket] = useState<AirTicketDTO | null>(null);
   const [bookingTicket, setBookingTicket] = useState<AirTicketDTO | null>(null);
+
+  useEffect(() => {
+    setCategoryTab(initialCategory);
+    setAirlineFilter(initialAirline || "all");
+    setRouteFilter(initialRoute || "all");
+    setOriginFilter(initialOrigin || "");
+    setDestFilter(initialDestination || "");
+    setDateFilter(initialDepartureDate || "");
+    setReturnFilter(initialReturnDate || "");
+  }, [
+    initialCategory,
+    initialAirline,
+    initialRoute,
+    initialOrigin,
+    initialDestination,
+    initialDepartureDate,
+    initialReturnDate,
+  ]);
 
   const airlines = useMemo(
     () => Array.from(new Set(tickets.map((t) => t.airlineCode))),
@@ -69,17 +113,56 @@ export function AirTicketsClient({
       if (categoryTab !== "all" && t.category !== categoryTab) return false;
       if (airlineFilter !== "all" && t.airlineCode !== airlineFilter) return false;
       if (routeFilter !== "all" && t.route !== routeFilter) return false;
+      if (originFilter && t.origin !== originFilter) return false;
+      if (destFilter && t.destination !== destFilter) return false;
       if (dateFilter && t.departureDate) {
         if (!t.departureDate.startsWith(dateFilter)) return false;
       }
+      if (returnFilter && t.returnDate) {
+        if (!t.returnDate.startsWith(returnFilter)) return false;
+      }
       return true;
     });
-  }, [tickets, categoryTab, airlineFilter, routeFilter, dateFilter]);
+  }, [
+    tickets,
+    categoryTab,
+    airlineFilter,
+    routeFilter,
+    originFilter,
+    destFilter,
+    dateFilter,
+    returnFilter,
+  ]);
+
+  const hasFilters = Boolean(
+    categoryTab !== "all" ||
+      airlineFilter !== "all" ||
+      routeFilter !== "all" ||
+      originFilter ||
+      destFilter ||
+      dateFilter ||
+      returnFilter
+  );
+
+  const resetAll = () => {
+    setCategoryTab("all");
+    setAirlineFilter("all");
+    setRouteFilter("all");
+    setOriginFilter("");
+    setDestFilter("");
+    setDateFilter("");
+    setReturnFilter("");
+  };
 
   const buildTicketWaMessage = (t: AirTicketDTO) => {
-    const pageUrl = typeof window !== "undefined" ? `${window.location.origin}/${locale}/air-tickets?route=${encodeURIComponent(t.route)}` : "";
+    const pageUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/${locale}/air-tickets?route=${encodeURIComponent(t.route)}`
+        : "";
     const catLabel = t.category === "expat" ? "Expat Special Fare" : "Umrah Special Fare";
-    const travelDate = t.departureDate ? formatDate(t.departureDate, "en") : localizeField(t.availableDatesLabel, "en");
+    const travelDate = t.departureDate
+      ? formatDate(t.departureDate, "en")
+      : localizeField(t.availableDatesLabel, "en");
     return [
       `Assalamu Alaikum, I want to book an Air Ticket:`,
       `Category: ${catLabel}`,
@@ -126,27 +209,35 @@ export function AirTicketsClient({
   return (
     <div className="space-y-6">
       {/* Category Tabs */}
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {[
-          { key: "expat", label: locale === "bn" ? "প্রবাসী স্পেশাল ফেয়ার" : "Expat Special Fare" },
-          { key: "umrah", label: locale === "bn" ? "ওমরাহ স্পেশাল ফেয়ার" : "Umrah Special Fare" },
-          { key: "all", label: locale === "bn" ? "সকল ফ্লাইট" : "All Special Fares" },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={categoryTab === tab.key}
-            onClick={() => setCategoryTab(tab.key as "all" | "expat" | "umrah")}
-            className={`rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
-              categoryTab === tab.key
-                ? "bg-[#0057D9] text-white shadow-sm"
-                : "border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap gap-2" role="tablist">
+          {[
+            { key: "expat", label: locale === "bn" ? "প্রবাসী স্পেশাল ফেয়ার" : "Expat Special Fare" },
+            { key: "umrah", label: locale === "bn" ? "ওমরাহ স্পেশাল ফেয়ার" : "Umrah Special Fare" },
+            { key: "all", label: locale === "bn" ? "সকল ফ্লাইট" : "All Special Fares" },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={categoryTab === tab.key}
+              onClick={() => setCategoryTab(tab.key as "all" | "expat" | "umrah")}
+              className={`rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
+                categoryTab === tab.key
+                  ? "bg-[#0057D9] text-white shadow-sm"
+                  : "border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-xs font-bold text-[#64748B]">
+          {locale === "bn"
+            ? `মোট ${filtered.length}টি নির্ধারিত সময়সূচি`
+            : `Showing ${filtered.length} of ${tickets.length} schedules`}
+        </span>
       </div>
 
       {/* Filters */}
@@ -164,16 +255,20 @@ export function AirTicketsClient({
           ))}
         </Select>
         <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} aria-label="Filter by departure date" />
-        <Button
-          variant="outline"
-          onClick={() => {
-            setAirlineFilter("all");
-            setRouteFilter("all");
-            setDateFilter("");
-          }}
-        >
-          {locale === "bn" ? "ফিল্টার রিসেট" : "Reset Filters"}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={resetAll} className="w-full">
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>{locale === "bn" ? "ফিল্টার রিসেট" : "Reset Filters"}</span>
+          </Button>
+          {hasFilters && (
+            <Link
+              href={`/${locale}/air-tickets#results`}
+              className="sr-only"
+            >
+              Clear query filters
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Desktop Schedule Table */}
@@ -192,7 +287,14 @@ export function AirTicketsClient({
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-5 py-10 text-center text-[#64748B]">
-                  No ticket schedules match your filters.
+                  <p>No ticket schedules match your filters.</p>
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="mt-3 rounded-xl bg-[#0057D9] px-4 py-2 text-xs font-bold text-white"
+                  >
+                    {locale === "bn" ? "সব ফ্লাইট দেখুন" : "Show All Schedules"}
+                  </button>
                 </td>
               </tr>
             ) : (
@@ -219,7 +321,9 @@ export function AirTicketsClient({
                     </td>
                     <td className="px-4 py-4 text-xs">
                       <div className="font-semibold text-[#0F172A]">
-                        {t.departureDate ? `${formatDate(t.departureDate, locale)} ${t.departureTime || ""}` : localizeField(t.availableDatesLabel, locale)}
+                        {t.departureDate
+                          ? `${formatDate(t.departureDate, locale)} ${t.departureTime || ""}`
+                          : localizeField(t.availableDatesLabel, locale)}
                       </div>
                       <div className="text-[#64748B]">
                         {localizeField(t.availableDatesLabel, locale)} • {t.availableSeats}/{t.groupCapacity} seats
@@ -246,10 +350,10 @@ export function AirTicketsClient({
                           <Eye className="h-3.5 w-3.5" />
                           <span>Details</span>
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleShareLink(t)} className="h-8 px-2.5 text-xs">
+                        <Button size="sm" variant="outline" onClick={() => handleShareLink(t)} className="h-8 px-2.5 text-xs" aria-label="Share schedule">
                           <Share2 className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleCopyLink(t)} className="h-8 px-2.5 text-xs">
+                        <Button size="sm" variant="outline" onClick={() => handleCopyLink(t)} className="h-8 px-2.5 text-xs" aria-label="Copy link">
                           {copiedId === t._id ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                         </Button>
                       </div>

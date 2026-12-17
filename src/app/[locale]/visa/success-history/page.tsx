@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { getVisaRecruitmentData } from "@/lib/public-data";
 import { localizeField, type AppLocale } from "@/lib/utils";
@@ -45,9 +46,15 @@ export default async function SuccessHistoryPage({
             isDemo?: boolean;
           }) => (
             <div key={s._id} className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
-              {s.images?.[0] && (
-                <img src={s.images[0]} alt={localizeField(s.title, appLocale)} className="h-52 w-full object-cover" />
-              )}
+              <div className="relative h-52 overflow-hidden bg-[#062B5B]">
+                <Image
+                  src={s.images?.[0] || "/images/demo/gallery-deployment.webp"}
+                  alt={localizeField(s.title, appLocale)}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover"
+                />
+              </div>
               <div className="p-6">
                 <div className="flex gap-2">
                   <Badge variant="blue">{s.country}</Badge>

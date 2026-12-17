@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import { UploadCloud, Trash2, Edit3, RefreshCw, Check, AlertCircle, GripVertical } from "lucide-react";
 import { Badge, Button, Input, Select } from "@/components/ui/primitives";
 
@@ -218,7 +219,15 @@ export function MediaLibraryManager() {
         {previews.length > 0 && (
           <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
             {previews.map((src, i) => (
-              <img key={i} src={src} alt="Preview" className="h-20 w-full rounded-xl object-cover border border-[#BFDBFE]" />
+              <div key={i} className="relative h-20 w-full overflow-hidden rounded-xl border border-[#BFDBFE]">
+                <Image
+                  src={src}
+                  alt="Preview"
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+              </div>
             ))}
           </div>
         )}
@@ -259,10 +268,13 @@ export function MediaLibraryManager() {
             className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs"
           >
             <div className="relative aspect-[4/3] bg-slate-100">
-              <img
+              <Image
                 src={asset.thumbnailUrl || asset.url}
                 alt={asset.altText?.en || asset.originalName}
-                className="h-full w-full object-cover"
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                unoptimized
+                className="object-cover"
               />
               <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
                 <GripVertical className="h-3 w-3" /> #{idx + 1}

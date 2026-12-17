@@ -28,5 +28,6 @@ test-results/
 
 # Logs & OS
 *.log
+*.tsbuildinfo
 .DS_Store
 Thumbs.db

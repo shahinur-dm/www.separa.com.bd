@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Building2 } from "lucide-react";
 import { getVisaRecruitmentData } from "@/lib/public-data";
 import { localizeField, type AppLocale } from "@/lib/utils";
@@ -51,9 +52,15 @@ export default async function CorporateClientsPage({
             isDemo?: boolean;
           }) => (
             <div key={c._id} className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
-              {c.images?.[0] && (
-                <img src={c.images[0]} alt={c.companyName} className="h-44 w-full object-cover" />
-              )}
+              <div className="relative h-48 overflow-hidden bg-[#062B5B]">
+                <Image
+                  src={c.images?.[0] || "/images/demo/overseas-hospitality.webp"}
+                  alt={c.companyName}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover"
+                />
+              </div>
               <div className="p-6">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0057D9]">

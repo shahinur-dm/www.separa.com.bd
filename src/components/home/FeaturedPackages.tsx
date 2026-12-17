@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { ScrollReveal } from "@/components/shared/ScrollReveal";
 import { Calendar, MapPin, ArrowRight, MessageCircle } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
 import {
@@ -113,17 +115,19 @@ export function FeaturedPackages({
             );
 
             return (
-              <div
+              <ScrollReveal
                 key={item._id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-shadow hover:shadow-md"
+                delay={0.05}
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
               >
-                <div className="relative h-48 bg-[#062B5B]">
+                <div className="relative h-48 overflow-hidden bg-[#062B5B]">
                   {item.coverImage && (
-                    <img
+                    <Image
                       src={item.coverImage}
                       alt={pkgTitle}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   )}
                   <div className="absolute left-3 top-3 flex gap-2">
@@ -197,7 +201,7 @@ export function FeaturedPackages({
                     </div>
                   </div>
                 </div>
-              </div>
+              </ScrollReveal>
             );
           })}
         </div>

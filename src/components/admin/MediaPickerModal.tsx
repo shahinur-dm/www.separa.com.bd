@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { X, Check, Image as ImageIcon } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 
@@ -75,7 +76,16 @@ export function MediaPickerModal({
                 }}
                 className="group relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-slate-50 text-left hover:border-[#0057D9]"
               >
-                <img src={a.thumbnailUrl || a.url} alt={a.originalName} className="h-28 w-full object-cover" />
+                <div className="relative h-28 w-full bg-slate-100">
+                  <Image
+                    src={a.thumbnailUrl || a.url}
+                    alt={a.originalName}
+                    fill
+                    sizes="200px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
                 <div className="truncate p-2 text-[11px] font-medium text-[#0F172A]">{a.originalName}</div>
                 <span className="absolute right-2 top-2 hidden rounded-full bg-[#0057D9] p-1 text-white group-hover:block">
                   <Check className="h-3 w-3" />

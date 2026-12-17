@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 
 const PORT = 3099;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -24,6 +24,47 @@ async function waitForServer(url: string, timeoutMs = 30000) {
     await new Promise((r) => setTimeout(r, 400));
   }
   throw new Error(`Server did not become ready within ${timeoutMs}ms`);
+}
+
+async function assertNoBrokenVisibleImages(page: Page, routeName: string) {
+  await page.evaluate(async () => {
+    const imgs = Array.from(document.querySelectorAll("img"));
+    for (const img of imgs) {
+      img.scrollIntoView({ behavior: "instant", block: "center" });
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    await Promise.all(
+      imgs.map((img) => {
+        if (img.complete) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 6000);
+          img.addEventListener("load", () => { clearTimeout(timer); resolve(); }, { once: true });
+          img.addEventListener("error", () => { clearTimeout(timer); resolve(); }, { once: true });
+        });
+      })
+    );
+  });
+  const broken = await page.evaluate(() => {
+    const imgs = Array.from(document.querySelectorAll("img"));
+    return imgs
+      .filter((img) => {
+        const style = window.getComputedStyle(img);
+        if (style.display === "none" || style.visibility === "hidden") return false;
+        const rect = img.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        return !img.complete || img.naturalWidth === 0;
+      })
+      .map((img) => img.getAttribute("src") || img.alt);
+  });
+  assert.equal(broken.length, 0, `${routeName} has broken images: ${broken.join(", ")}`);
+}
+
+async function waitForSearchParam(page: Page, fragment: string) {
+  await page.waitForFunction(
+    (frag) => window.location.search.includes(frag),
+    fragment,
+    { timeout: 15000 }
+  );
 }
 
 async function main() {
@@ -56,13 +97,18 @@ async function main() {
   const browser = await chromium.launch({
     executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     headless: true,
+    args: ["--disable-gpu", "--disable-dev-shm-usage"],
   });
 
   try {
     await waitForServer(`${BASE_URL}/en`, 40000);
     console.log("Server ready at", BASE_URL);
 
-    // 1. Desktop Browser Audit & Performance Timing
+    // Verify protected admin API blocks unauthenticated callers
+    const unauthPageCfg = await fetch(`${BASE_URL}/api/admin/page-configs`);
+    assert.equal(unauthPageCfg.status, 401, "Unauthenticated access to admin page-configs must return 401");
+
+    // 1. Desktop Browser Audit & Homepage Hero + Search Panel Verification
     const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await desktopCtx.newPage();
     const pageErrors: string[] = [];
@@ -89,21 +135,160 @@ async function main() {
 
     // Wait briefly so intro loader fades cleanly before screenshot
     await page.waitForTimeout(950);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-home-desktop.png"), fullPage: false });
+    await assertNoBrokenVisibleImages(page, "/en hero/page");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-home-desktop.png"), fullPage: false, animations: "disabled" });
+
+    const searchForm = page.locator('form[role="search"]');
+    await searchForm.waitFor({ state: "visible" });
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "e2e-search-panel.png"),
+      clip: await searchForm.boundingBox().then((b) =>
+        b ? { x: Math.max(0, b.x - 16), y: Math.max(0, b.y - 60), width: b.width + 32, height: b.height + 76 } : undefined
+      ),
+    });
+
+    // Verify geometrically centered Search button between Left & Right CTAs
+    const actionGeometry = await searchForm.evaluate((formEl) => {
+      const submitBtn = formEl.querySelector('button[type="submit"]');
+      const leftEl = formEl.querySelector('a');
+      const links = Array.from(formEl.querySelectorAll('a'));
+      const rightEl = links.length > 1 ? links[links.length - 1] : null;
+      if (!submitBtn || !leftEl || !rightEl) return null;
+      const fRect = formEl.getBoundingClientRect();
+      const sRect = submitBtn.getBoundingClientRect();
+      const lRect = leftEl.getBoundingClientRect();
+      const rRect = rightEl.getBoundingClientRect();
+      const sCenter = sRect.left + sRect.width / 2;
+      const fCenter = fRect.left + fRect.width / 2;
+      return {
+        centerDeltaPx: Math.abs(sCenter - fCenter),
+        leftIsLeft: lRect.right < sRect.left,
+        rightIsRight: rRect.left > sRect.right,
+      };
+    });
+    assert.ok(actionGeometry, "Left CTA, Center Search, and Right CTA must be rendered on homepage search card");
+    assert.ok(actionGeometry.centerDeltaPx <= 60, `Search button should be geometrically centered (delta=${actionGeometry.centerDeltaPx}px)`);
+    assert.equal(actionGeometry.leftIsLeft, true, "Left banner CTA must appear to the left of Search");
+    assert.equal(actionGeometry.rightIsRight, true, "Right banner CTA must appear to the right of Search");
+    console.log("PASS: Geometrically centered Search between Left & Right CTAs:", actionGeometry);
+
+    // Verify 5 slide dots present & search selection survives manual slide switch
+    const slideTabs = page.locator('[aria-label="Slide pagination"] [role="tab"]');
+    assert.equal(await slideTabs.count(), 5, "All 5 admin-managed hero slides must be present");
+    await page.selectOption("#search-hajj-year", "2028");
+    await slideTabs.nth(1).click();
+    await page.waitForTimeout(450);
+    assert.equal(await page.locator("#search-hajj-year").inputValue(), "2028", "Search values must persist across slide interaction");
 
     // Verify Quick Service Grid & Official Accreditations
     assert.equal(await page.getByText("Hajj Package").first().isVisible(), true);
     assert.equal(await page.getByText("VISA CHECK").first().isVisible(), true);
     assert.equal(await page.getByText("ATAB", { exact: true }).first().isVisible(), true);
 
+    // 2. Verify all 6 floating service shortcuts navigate & highlight active URL
+    const serviceTargets = [
+      { label: "Umrah", expectedPath: "/en/umrah" },
+      { label: "Visa & Jobs", expectedPath: "/en/visa" },
+      { label: "Air Ticket", expectedPath: "/en/air-tickets" },
+      { label: "Tour Package", expectedPath: "/en/tours" },
+      { label: "Medical", expectedPath: "/en/medical-support" },
+      { label: "Hajj", expectedPath: "/en/hajj" },
+    ];
+    for (const s of serviceTargets) {
+      const navLink = page
+        .locator('nav[aria-label="Service Quick Navigation"]')
+        .getByRole("link", { name: new RegExp(`^${s.label}$`, "i") });
+      await navLink.click();
+      await page.waitForURL(new RegExp(`${s.expectedPath}(?:\\?|#|$)`), { timeout: 8000 });
+      const activeAttr = await page
+        .locator('nav[aria-label="Service Quick Navigation"]')
+        .getByRole("link", { name: new RegExp(`^${s.label}$`, "i") })
+        .getAttribute("aria-current");
+      assert.equal(activeAttr, "page", `${s.expectedPath} must highlight active service tab`);
+    }
+    console.log("PASS: All 6 service shortcuts navigate directly & highlight active URL tab");
+
+    // 3. Verify Context-Aware Search + Screenshots for All 6 Service Pages
+    // Hajj
+    await page.goto(`${BASE_URL}/en/hajj`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-hajj-dur", "20");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "duration=20");
+    await page.locator("#results").getByText("VIP Short Duration").first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/hajj");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Umrah
+    await page.goto(`${BASE_URL}/en/umrah`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-umrah-dist", "0-800");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "distance=0-800");
+    await page.locator("#results").getByText("14 Days Umrah Package").first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/umrah");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-umrah-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Visa & Jobs
+    await page.goto(`${BASE_URL}/en/visa`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-visa-country", "maldives");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "country=maldives");
+    await page.getByRole("tab", { name: /Maldives/i }).first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/visa");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-visa-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Air Tickets (Split Hero)
+    await page.goto(`${BASE_URL}/en/air-tickets`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-air-cat", "expat");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "category=expat");
+    await page.getByText("49,000").first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/air-tickets");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-airtickets-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Tours
+    await page.goto(`${BASE_URL}/en/tours`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-tour-cat", "international");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "category=international");
+    await page.locator("#results").getByText("Maldives").first().waitFor({ state: "visible" });
+    await page.locator("#results").getByRole("button", { name: /Domestic Tours/i }).click();
+    await page.locator("#results").getByText("Cox's Bazar").first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/tours");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-tours-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Medical Support
+    await page.goto(`${BASE_URL}/en/medical-support`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-med-type", "slip-support");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "serviceType=slip-support");
+    await page.locator("#results").getByText("GAMCA Slip").first().waitFor({ state: "visible" });
+    await assertNoBrokenVisibleImages(page, "/en/medical-support");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-medical-desktop.png"), fullPage: false, animations: "disabled" });
+    console.log("PASS: Search filtering, DB match, query param persistence & zero broken images verified across all 6 services");
+
     // Language switch EN -> BN preserving route
+    await page.goto(`${BASE_URL}/en/hajj`, { waitUntil: "networkidle" });
     await page.getByTestId("language-switcher").click();
-    await page.waitForURL(/\/bn/);
+    await page.waitForURL(/\/bn\/hajj/);
     await page.waitForFunction(() => document.documentElement.lang === "bn", null, { timeout: 5000 });
     assert.equal(await page.locator("html").getAttribute("lang"), "bn");
     console.log("PASS: EN -> BN language switcher preserved route and updated <html lang='bn'>");
 
-    // 2. End-to-End Admin + Public Workflow
+    // 4. End-to-End Admin + Page Editor + Media Library + Public Workflow
     await page.goto(`${BASE_URL}/admin/login`);
     await page.fill('input[type="email"]', ADMIN_EMAIL);
     await page.fill('input[type="password"]', ADMIN_PASSWORD);
@@ -111,9 +296,44 @@ async function main() {
     await page.waitForURL(/\/admin$/, { timeout: 10000 });
     await page.getByText("Administrative Dashboard").waitFor({ state: "visible" });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-desktop.png") });
-    console.log("PASS: Admin login and real DB dashboard rendered");
 
-    // Admin creates & publishes Umrah package
+    // Admin Hero Slider & Media Library Screenshots
+    await page.goto(`${BASE_URL}/admin/banners`, { waitUntil: "load" });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-hero-editor.png") });
+
+    await page.goto(`${BASE_URL}/admin/media-library`, { waitUntil: "load" });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-media-library.png") });
+
+    // Admin Page Management: Edit Umrah hero heading & publish, verify live update on /en/umrah
+    await page.goto(`${BASE_URL}/admin/page-content`, { waitUntil: "load" });
+    await page.getByRole("heading", { name: /Page Management & Visual Editor/i }).waitFor({ state: "visible" });
+    await page.getByTestId("admin-select-page").selectOption("umrah");
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-page-content.png") });
+
+    const heroTabBtn = page.getByRole("button", { name: /^Hero Settings$/i });
+    await heroTabBtn.click();
+    const updatedUmrahHeading = "Guided Umrah Packages — Verified Live";
+    const headingInput = page.locator("label", { hasText: /Hero Heading \(EN\)/i }).locator("..").locator("input");
+    const originalUmrahHeading = await headingInput.inputValue();
+    await headingInput.fill(updatedUmrahHeading);
+    await page.getByTestId("admin-page-publish").click();
+    await page.getByText(/Published "umrah" live/i).waitFor({ state: "visible", timeout: 8000 });
+
+    await page.goto(`${BASE_URL}/en/umrah`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { level: 1, name: updatedUmrahHeading }).waitFor({ state: "visible" });
+    // Restore clean heading
+    await page.goto(`${BASE_URL}/admin/page-content`, { waitUntil: "load" });
+    await page.getByTestId("admin-select-page").selectOption("umrah");
+    await page.getByRole("button", { name: /^Hero Settings$/i }).click();
+    await page.locator("label", { hasText: /Hero Heading \(EN\)/i }).locator("..").locator("input").fill(originalUmrahHeading);
+    await page.getByTestId("admin-page-publish").click();
+    await page.getByText(/Published "umrah" live/i).waitFor({ state: "visible", timeout: 8000 });
+    console.log("PASS: Admin Page Management edits & live publish sync verified");
+
+    // Admin creates & publishes Umrah package -> Customer books -> Admin updates status & price
     const pkgTitle = `E2E Executive Umrah ${Date.now()}`;
     await page.goto(`${BASE_URL}/admin/umrah-packages`);
     await page.getByTestId("admin-create-umrah-packages").click();
@@ -126,9 +346,8 @@ async function main() {
     await page.getByTestId("admin-save-umrah-packages").click();
     await page.getByText(pkgTitle).waitFor({ state: "visible", timeout: 8000 });
 
-    // Customer views package on /en/umrah and submits Booking Request
     await page.goto(`${BASE_URL}/en/umrah`);
-    await page.getByText(pkgTitle).waitFor({ state: "visible" });
+    await page.locator("#results").getByText(pkgTitle).waitFor({ state: "visible" });
     const card = page.locator('[data-testid^="umrah-card-"]', { hasText: pkgTitle });
     await card.getByRole("link", { name: /Details/i }).click();
     await page.getByTestId("umrah-detail-price").waitFor({ state: "visible" });
@@ -142,7 +361,6 @@ async function main() {
     assert.match(refText, /^BKG-/);
     await bookDialog.getByRole("button", { name: "Done" }).click();
 
-    // Admin sees booking, updates status, refreshes, and verifies persistence
     await page.goto(`${BASE_URL}/admin/bookings`);
     await page.getByText(refText).waitFor({ state: "visible" });
     await page.locator("tr", { hasText: refText }).locator("select").selectOption("Confirmed");
@@ -150,17 +368,16 @@ async function main() {
     await page.reload();
     assert.equal(await page.locator("tr", { hasText: refText }).locator("select").inputValue(), "Confirmed");
 
-    // Admin updates package price & public reflects updated price
     await page.goto(`${BASE_URL}/admin/umrah-packages`);
     await page.locator("tr", { hasText: pkgTitle }).getByRole("button", { name: /Edit/i }).click();
     await page.locator('[role="dialog"] input[type="number"]').nth(1).fill("172500");
     await page.getByTestId("admin-save-umrah-packages").click();
     await page.waitForTimeout(500);
     await page.goto(`${BASE_URL}/en/umrah`);
-    await page.getByText("172,500").waitFor({ state: "visible" });
+    await page.locator("#results").getByText("172,500").waitFor({ state: "visible" });
     console.log("PASS: Full Admin <-> Public Umrah Booking & Price Sync E2E workflow verified");
 
-    // 3. Custom Umrah 5-step Builder, Hajj Registration, Visa/Jobs/Verification, Corporate, Air, Tour, Medical, Management, Contact
+    // 5. Custom Umrah 5-step Builder, Hajj Registration, Corporate Demand, Company, Contact
     await page.goto(`${BASE_URL}/en/umrah/customize`);
     for (let i = 0; i < 4; i++) {
       await page.getByRole("button", { name: /Next Step/i }).click();
@@ -169,7 +386,6 @@ async function main() {
     await page.fill('input[placeholder="+8801..."]', "+8801812345678");
     await page.getByTestId("submit-custom-umrah").click();
     await page.getByText(/CUM-/).waitFor({ state: "visible", timeout: 8000 });
-    console.log("PASS: 5-step Custom Umrah Builder submitted");
 
     await page.goto(`${BASE_URL}/en/hajj/register`);
     await page.locator("form input").first().fill("Hajj Applicant E2E");
@@ -177,10 +393,7 @@ async function main() {
     await page.locator('input[type="checkbox"]').check();
     await page.getByRole("button", { name: /Submit NID \/ Passport/i }).click();
     await page.getByText(/HREG-/).waitFor({ state: "visible", timeout: 8000 });
-    console.log("PASS: Hajj 3-step registration submitted");
 
-    await page.goto(`${BASE_URL}/en/visa`);
-    await page.getByText("Waiter").first().waitFor({ state: "visible" });
     await page.goto(`${BASE_URL}/en/visa/verification`);
     await page.getByText("Saudi MOFA", { exact: false }).first().waitFor({ state: "visible" });
     await page.getByText("GAMCA Medical", { exact: false }).first().waitFor({ state: "visible" });
@@ -194,14 +407,7 @@ async function main() {
     await page.fill('input[placeholder*="Housekeeping"]', "Waiter");
     await page.getByTestId("submit-employer-demand").click();
     await page.getByText(/EMP-/).waitFor({ state: "visible", timeout: 8000 });
-    console.log("PASS: Visa, Verification Hub, and Corporate Employer Demand verified");
 
-    await page.goto(`${BASE_URL}/en/air-tickets`);
-    await page.getByText("49,000").first().waitFor({ state: "visible" });
-    await page.goto(`${BASE_URL}/en/tours`);
-    await page.getByText("Cox's Bazar").first().waitFor({ state: "visible" });
-    await page.goto(`${BASE_URL}/en/medical-support`);
-    await page.getByText("GAMCA Medical Support").first().waitFor({ state: "visible" });
     await page.goto(`${BASE_URL}/en/company/management`);
     await page.getByText("Abdur Rashid").waitFor({ state: "visible" });
     await page.getByText("Zonal Director 5").waitFor({ state: "visible" });
@@ -214,9 +420,24 @@ async function main() {
     await page.locator("form textarea").fill("Testing contact inquiry persistence.");
     await page.getByTestId("submit-contact-inquiry").click();
     await page.getByText(/INQ-/).waitFor({ state: "visible", timeout: 8000 });
-    console.log("PASS: Air Tickets, Tours, Medical, Management Board, Gallery & Contact verified");
+    console.log("PASS: Custom Umrah, Hajj Registration, Verification Hub, Demand, Gallery & Contact verified");
 
-    // 4. Mobile 375px & 320px Responsive + Accordion Audit
+    // 6. Reduced motion verification
+    const rmCtx = await browser.newContext({
+      viewport: { width: 1366, height: 768 },
+      reducedMotion: "reduce",
+    });
+    const rmPage = await rmCtx.newPage();
+    await rmPage.goto(`${BASE_URL}/en`, { waitUntil: "load" });
+    await rmPage.waitForTimeout(950);
+    await rmPage.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
+    const overflow1366 = await rmPage.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    assert.equal(overflow1366, false, "1366px reducedMotion desktop must have zero overflow");
+    await rmCtx.close();
+
+    // 7. Mobile 375px & 320px Responsive Screenshots & Accordion Audit
     const mobileCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const mPage = await mobileCtx.newPage();
     await mPage.goto(`${BASE_URL}/en`, { waitUntil: "load" });
@@ -227,6 +448,26 @@ async function main() {
     assert.equal(mobileOverflow, false, "Mobile 375px must have zero horizontal overflow");
     await mPage.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-home-mobile.png"), fullPage: false });
 
+    const mobileRoutes = [
+      { url: "/en/hajj", file: "e2e-hajj-mobile.png" },
+      { url: "/en/umrah", file: "e2e-umrah-mobile.png" },
+      { url: "/en/visa", file: "e2e-visa-mobile.png" },
+      { url: "/en/air-tickets", file: "e2e-airtickets-mobile.png" },
+      { url: "/en/tours", file: "e2e-tours-mobile.png" },
+      { url: "/en/medical-support", file: "e2e-medical-mobile.png" },
+    ];
+    for (const r of mobileRoutes) {
+      await mPage.goto(`${BASE_URL}${r.url}`, { waitUntil: "load" });
+      await mPage.waitForTimeout(450);
+      const ov = await mPage.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      assert.equal(ov, false, `Mobile 375px ${r.url} must have zero horizontal overflow`);
+      await mPage.screenshot({ path: path.join(SCREENSHOT_DIR, r.file), fullPage: false });
+    }
+
+    await mPage.goto(`${BASE_URL}/en`, { waitUntil: "load" });
+    await mPage.waitForTimeout(950);
     await mPage.getByTestId("mobile-menu-toggle").click();
     const drawer = mPage.getByTestId("mobile-nav-drawer");
     await drawer.waitFor({ state: "visible" });
@@ -256,7 +497,7 @@ async function main() {
     console.log("PASS: robots.txt and dynamic sitemap.xml verified");
 
     assert.equal(pageErrors.length, 0, `Unexpected page errors: ${pageErrors.join("; ")}`);
-    console.log("\nALL E2E, RESPONSIVE, AND VISUAL AUDIT CHECKS PASSED!");
+    console.log("\nALL E2E, RESPONSIVE, SEARCH, ADMIN PAGE EDITOR & VISUAL AUDIT CHECKS PASSED!");
   } finally {
     await browser.close();
     server.kill();

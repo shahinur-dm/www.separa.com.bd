@@ -27,7 +27,10 @@ import {
   Accreditation,
   PageContent,
   SEOSettings,
+  PageConfig,
+  Airline,
 } from "@/models";
+import { DEFAULT_PAGE_CONFIGS } from "@/lib/page-config-defaults";
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -43,6 +46,17 @@ export async function ensureConnectedAndSeeded() {
         });
     }
     await seedingPromise;
+  } else {
+    const pageCfgCount = await PageConfig.countDocuments();
+    if (pageCfgCount === 0) {
+      for (const cfg of DEFAULT_PAGE_CONFIGS) {
+        await PageConfig.updateOne(
+          { pageKey: cfg.pageKey },
+          { $setOnInsert: { ...cfg, status: "published", isPublished: true, hasUnpublishedChanges: false } },
+          { upsert: true }
+        );
+      }
+    }
   }
 }
 
@@ -203,4 +217,40 @@ export async function getSeoForRoute(routeKey: string) {
   await ensureConnectedAndSeeded();
   const seo = await SEOSettings.findOne({ routeKey }).lean();
   return serializeDoc(seo);
+}
+
+export async function getPageConfig(pageKey: string) {
+  await ensureConnectedAndSeeded();
+  const cfg = await PageConfig.findOne({ pageKey, isPublished: true }).lean();
+  if (cfg) return serializeDoc(cfg);
+  const fallback = DEFAULT_PAGE_CONFIGS.find((c) => c.pageKey === pageKey) || DEFAULT_PAGE_CONFIGS[0];
+  return serializeDoc(fallback);
+}
+
+export async function getSearchCatalogData() {
+  await ensureConnectedAndSeeded();
+  const [hajjPkgs, umrahPkgs, countries, jobs, visaInfos, tickets, airlines, tours, medicals] =
+    await Promise.all([
+      HajjPackage.find({ isPublished: true }).select("slug title hajjYear durationDays price").sort({ displayOrder: 1 }).lean(),
+      UmrahPackage.find({ isPublished: true }).select("slug title travelMonth durationDays makkahDistanceMeters price").sort({ displayOrder: 1 }).lean(),
+      Country.find({ isPublished: true, isJobTabVisible: true }).select("slug name flagEmoji").sort({ displayOrder: 1 }).lean(),
+      OverseasJob.find({ isPublished: true, isActive: true }).select("slug title countrySlug").sort({ displayOrder: 1 }).lean(),
+      VisaInformation.find({ isPublished: true }).select("countrySlug visaType").lean(),
+      AirTicket.find({ isPublished: true }).select("origin destination category airlineCode").lean(),
+      Airline.find({ isActive: true }).select("code name").sort({ displayOrder: 1 }).lean(),
+      TourPackage.find({ isPublished: true }).select("slug category destination duration").sort({ displayOrder: 1 }).lean(),
+      MedicalService.find({ isPublished: true }).select("slug serviceType title").sort({ displayOrder: 1 }).lean(),
+    ]);
+
+  return serializeDoc({
+    hajjPkgs,
+    umrahPkgs,
+    countries,
+    jobs,
+    visaInfos,
+    tickets,
+    airlines,
+    tours,
+    medicals,
+  });
 }

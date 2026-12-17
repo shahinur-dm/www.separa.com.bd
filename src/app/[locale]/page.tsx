@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { getHomepageData, getSiteShellData } from "@/lib/public-data";
+import { getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "@/lib/public-data";
 import { localizeField, type AppLocale } from "@/lib/utils";
 import { HeroSlider } from "@/components/home/HeroSlider";
 import { QuickServiceGrid } from "@/components/home/QuickServiceGrid";
 import { FeaturedPackages } from "@/components/home/FeaturedPackages";
 import { VideoEmbedCard } from "@/components/shared/VideoEmbedCard";
+import { ScrollReveal, StaggerGrid, StaggerItem } from "@/components/shared/ScrollReveal";
 
 export const dynamic = "force-dynamic";
 
@@ -16,16 +17,22 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   const appLocale = (locale === "bn" ? "bn" : "en") as AppLocale;
-  const [home, shell] = await Promise.all([getHomepageData(), getSiteShellData()]);
+  const [home, shell, catalog, pageConfig] = await Promise.all([
+    getHomepageData(),
+    getSiteShellData(),
+    getSearchCatalogData(),
+    getPageConfig("home"),
+  ]);
   const whatsappNumber = shell.settings?.whatsappNumber || "+8801805051199";
 
   return (
     <div>
-      {/* SECTION 01: HERO SLIDER */}
+      {/* SECTION 01: HERO SLIDER WITH FLOATING SERVICE SEARCH */}
       <HeroSlider
         banners={home.banners || []}
         locale={appLocale}
         whatsappNumber={whatsappNumber}
+        catalog={catalog}
       />
 
       {/* SECTION 02: QUICK SERVICE GRID (Exact 8-block Client Layout) */}
@@ -33,14 +40,22 @@ export default async function HomePage({
         services={home.services || []}
         locale={appLocale}
         sectionTitle={
-          appLocale === "bn"
-            ? "মূল ট্রাভেল ও ওভারসিজ সেবাসমূহ"
-            : "Core Travel & Overseas Services"
+          localizeField(
+            pageConfig?.sections?.find((s: { sectionKey: string }) => s.sectionKey === "quick-services")?.heading,
+            appLocale,
+            appLocale === "bn"
+              ? "মূল ট্রাভেল ও ওভারসিজ সেবাসমূহ"
+              : "Core Travel & Overseas Services"
+          )
         }
         sectionSubtitle={
-          appLocale === "bn"
-            ? "হজ, ওমরাহ, ভিসা তথ্য, প্রতিষ্ঠানের কার্যক্রম, স্পেশাল এয়ার টিকেট, ট্যুর ও মেডিকেল সাপোর্ট।"
-            : "Direct access to Hajj, Umrah, overseas jobs, company gallery, special air fares, tours, medical support & visa check."
+          localizeField(
+            pageConfig?.sections?.find((s: { sectionKey: string }) => s.sectionKey === "quick-services")?.subtitle,
+            appLocale,
+            appLocale === "bn"
+              ? "হজ, ওমরাহ, ভিসা তথ্য, প্রতিষ্ঠানের কার্যক্রম, স্পেশাল এয়ার টিকেট, ট্যুর ও মেডিকেল সাপোর্ট।"
+              : "Direct access to Hajj, Umrah, overseas jobs, company gallery, special air fares, tours, medical support & visa check."
+          )
         }
       />
 
@@ -87,7 +102,7 @@ export default async function HomePage({
             </Link>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <StaggerGrid className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {(home.videos || []).slice(0, 3).map((v: {
               _id: string;
               title: { en: string; bn?: string };
@@ -97,18 +112,19 @@ export default async function HomePage({
               embedId?: string;
               thumbnailUrl?: string;
             }) => (
-              <VideoEmbedCard
-                key={v._id}
-                title={localizeField(v.title, appLocale)}
-                description={localizeField(v.description, appLocale)}
-                platform={v.platform}
-                videoUrl={v.videoUrl}
-                embedId={v.embedId}
-                thumbnailUrl={v.thumbnailUrl}
-                watchLabel={appLocale === "bn" ? "ভিডিও দেখুন" : "Watch Video"}
-              />
+              <StaggerItem key={v._id}>
+                <VideoEmbedCard
+                  title={localizeField(v.title, appLocale)}
+                  description={localizeField(v.description, appLocale)}
+                  platform={v.platform}
+                  videoUrl={v.videoUrl}
+                  embedId={v.embedId}
+                  thumbnailUrl={v.thumbnailUrl}
+                  watchLabel={appLocale === "bn" ? "ভিডিও দেখুন" : "Watch Video"}
+                />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGrid>
         </div>
       </section>
 
@@ -124,6 +140,7 @@ export default async function HomePage({
             </h2>
           </div>
 
+          <ScrollReveal>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {(home.accreditations || []).map((acc: {
               _id: string;
@@ -133,7 +150,7 @@ export default async function HomePage({
             }) => (
               <div
                 key={acc._id}
-                className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-white p-5 text-center shadow-xs"
+                className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-white p-5 text-center shadow-xs transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-md"
               >
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#EFF6FF] text-[#0057D9]">
                   <ShieldCheck className="h-6 w-6" />
@@ -152,6 +169,7 @@ export default async function HomePage({
               </div>
             ))}
           </div>
+          </ScrollReveal>
         </div>
       </section>
     </div>

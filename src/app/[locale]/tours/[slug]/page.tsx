@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, XCircle, MapPin, Calendar, Building2, Utensils } from "lucide-react";
 import { connectDB } from "@/lib/db";
@@ -49,10 +50,15 @@ export default async function TourDetailPage({
 
         <div className="mt-6 grid gap-8 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
-            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B]">
-              {tour.coverImage && (
-                <img src={tour.coverImage} alt={title} className="h-72 w-full object-cover sm:h-96" />
-              )}
+            <div className="relative h-72 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B] sm:h-96">
+              <Image
+                src={tour.coverImage || "/images/demo/hero-tours.webp"}
+                alt={title}
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 66vw"
+                className="object-cover"
+              />
             </div>
 
             <div>
@@ -175,7 +181,15 @@ export default async function TourDetailPage({
                   href={`/${appLocale}/tours/${r.slug}`}
                   className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white transition-shadow hover:shadow-md"
                 >
-                  {r.coverImage && <img src={r.coverImage} alt={localizeField(r.title, appLocale)} className="h-40 w-full object-cover" />}
+                  <div className="relative h-40 overflow-hidden bg-[#062B5B]">
+                    <Image
+                      src={r.coverImage || "/images/demo/hero-tours.webp"}
+                      alt={localizeField(r.title, appLocale)}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="p-4">
                     <h3 className="font-bold text-[#062B5B]">{localizeField(r.title, appLocale)}</h3>
                     <div className="mt-2 font-extrabold text-[#0057D9]">{formatCurrency(r.price, r.currency, appLocale)}</div>

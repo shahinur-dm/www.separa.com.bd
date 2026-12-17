@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Image from "next/image";
 import {
   Plus,
   Search,
@@ -50,7 +51,9 @@ function renderCellValue(item: Record<string, unknown>, field: FieldDef): React.
   if (field.type === "image") {
     const src = String(val);
     return src ? (
-      <img src={src} alt={field.label} className="h-10 w-16 rounded-lg object-cover border border-[#E2E8F0]" />
+      <div className="relative h-10 w-16 overflow-hidden rounded-lg border border-[#E2E8F0]">
+        <Image src={src} alt={field.label} fill sizes="64px" unoptimized className="object-cover" />
+      </div>
     ) : (
       "—"
     );

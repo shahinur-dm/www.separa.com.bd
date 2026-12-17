@@ -1,8 +1,10 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ShieldCheck, Users, Images, Clapperboard, ArrowRight } from "lucide-react";
-import { getCompanyData } from "@/lib/public-data";
+import { getCompanyData, getPageConfig } from "@/lib/public-data";
 import { localizeField, type AppLocale } from "@/lib/utils";
 import { Badge } from "@/components/ui/primitives";
+import { ScrollReveal } from "@/components/shared/ScrollReveal";
 
 export const dynamic = "force-dynamic";
 
@@ -13,33 +15,58 @@ export default async function CompanyPage({
 }) {
   const { locale } = await params;
   const appLocale = (locale === "bn" ? "bn" : "en") as AppLocale;
-  const data = await getCompanyData();
+  const [data, pageConfig] = await Promise.all([getCompanyData(), getPageConfig("company")]);
   const about = data.aboutUs;
+  const hero = pageConfig?.hero;
 
   return (
     <div className="bg-white">
-      <section className="bg-gradient-to-br from-[#062B5B] to-[#0057D9] py-14 text-white">
-        <div className="mx-auto max-w-7xl px-4">
+      <section className="relative overflow-hidden bg-[#062B5B] py-16 text-white">
+        <Image
+          src={hero?.desktopImage || "/images/demo/company-office.webp"}
+          alt={localizeField(hero?.heading, appLocale, "Shukran Air International & SEPARA Overseas")}
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover"
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundColor: hero?.overlayColor || "#062B5B",
+            opacity: typeof hero?.overlayOpacity === "number" ? hero.overlayOpacity : 0.62,
+          }}
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#062B5B]/90 via-[#062B5B]/65 to-transparent" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4">
           <div className="max-w-3xl space-y-4">
-            <Badge variant="navy" className="border border-blue-300/30 bg-white/10">
-              COMPANY PROFILE &amp; GALLERY
+            <Badge variant="navy" className="border border-blue-300/30 bg-white/15 backdrop-blur-xs">
+              {localizeField(hero?.badgeText, appLocale, "COMPANY PROFILE & GALLERY")}
             </Badge>
             <h1 className="text-3xl font-extrabold sm:text-5xl">
-              {about ? localizeField(about.title, appLocale) : "Shukran Air International & SEPARA Overseas"}
+              {localizeField(
+                hero?.heading,
+                appLocale,
+                about ? localizeField(about.title, appLocale) : "Shukran Air International & SEPARA Overseas"
+              )}
             </h1>
             <p className="text-base text-blue-100 sm:text-lg">
-              {about ? localizeField(about.subtitle, appLocale) : ""}
+              {localizeField(
+                hero?.description,
+                appLocale,
+                about ? localizeField(about.subtitle, appLocale) : ""
+              )}
             </p>
             <div className="flex flex-wrap gap-2.5 pt-2">
               <Link href={`/${appLocale}/company/management`} className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0057D9]">
                 <Users className="h-4 w-4" />
                 <span>{appLocale === "bn" ? "ব্যবস্থাপনা পর্ষদ" : "Management Board"}</span>
               </Link>
-              <Link href={`/${appLocale}/company/gallery`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">
+              <Link href={`/${appLocale}/company/gallery`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/25">
                 <Images className="h-4 w-4" />
                 <span>{appLocale === "bn" ? "ফটো গ্যালারি" : "Photo Gallery"}</span>
               </Link>
-              <Link href={`/${appLocale}/company/videos`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">
+              <Link href={`/${appLocale}/company/videos`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/25">
                 <Clapperboard className="h-4 w-4" />
                 <span>{appLocale === "bn" ? "ভিডিও গ্যালারি" : "Video Gallery"}</span>
               </Link>
@@ -49,16 +76,29 @@ export default async function CompanyPage({
       </section>
 
       {/* About Body */}
-      <section className="mx-auto max-w-7xl px-4 py-12">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-[#EFF6FF]/40 p-6 sm:p-8">
-          <h2 className="text-2xl font-extrabold text-[#062B5B]">
-            {appLocale === "bn" ? "প্রতিষ্ঠান পরিচিতি" : "Company Profile"}
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-[#0F172A]">
-            {about ? localizeField(about.body, appLocale) : ""}
-          </p>
-        </div>
-      </section>
+      <ScrollReveal>
+        <section className="mx-auto max-w-7xl px-4 py-12">
+          <div className="grid items-center gap-8 rounded-2xl border border-[#E2E8F0] bg-[#EFF6FF]/40 p-6 sm:p-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <h2 className="text-2xl font-extrabold text-[#062B5B]">
+                {appLocale === "bn" ? "প্রতিষ্ঠান পরিচিতি" : "Company Profile"}
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-[#0F172A]">
+                {about ? localizeField(about.body, appLocale) : ""}
+              </p>
+            </div>
+            <div className="relative h-56 overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-xs sm:h-64 lg:col-span-5">
+              <Image
+                src="/images/demo/company-office.webp"
+                alt={appLocale === "bn" ? "ঢাকা প্রধান কার্যালয় পরামর্শ কেন্দ্র" : "Dhaka Head Office Consultation"}
+                fill
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* Management Preview */}
       <section className="mx-auto max-w-7xl px-4 pb-12">

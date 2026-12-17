@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, UserCircle2, Phone } from "lucide-react";
 import { getCompanyData } from "@/lib/public-data";
 import { localizeField, type AppLocale } from "@/lib/utils";
@@ -48,11 +49,15 @@ export default async function ManagementBoardPage({
             <div key={m._id} className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-4">
                 {m.photoUrl ? (
-                  <img
-                    src={m.photoUrl}
-                    alt={localizeField(m.name, appLocale)}
-                    className="h-16 w-16 rounded-2xl object-cover border border-[#E2E8F0]"
-                  />
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-[#E2E8F0]">
+                    <Image
+                      src={m.photoUrl}
+                      alt={localizeField(m.name, appLocale)}
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  </div>
                 ) : (
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#0057D9]">
                     <UserCircle2 className="h-9 w-9" />

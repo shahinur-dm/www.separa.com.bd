@@ -1,7 +1,7 @@
 # TEST & PERFORMANCE REPORT
 
 **Date:** 2026-12-17  
-**Environment:** Windows 11, Node.js v26.13.0, Next.js 15.5.31 Production Build (`next start`), MongoDB (`mongodb-memory-server` for isolated test runs), Headless Google Chrome (Playwright).
+**Environment:** Windows 11, Node.js, Next.js 15.5.31 Production Build (`next start`), MongoDB (`mongodb-memory-server` when `USE_IN_MEMORY_DB=true`), Headless Google Chrome (Playwright).
 
 ---
 
@@ -10,38 +10,41 @@
 | Suite | Command | Outcome | Notes |
 |---|---|---|---|
 | TypeScript Strict Check | `node ./node_modules/typescript/bin/tsc --noEmit` | **PASSED (0 errors)** | Strict mode + `noUncheckedIndexedAccess` |
-| ESLint Check | `node ./node_modules/eslint/bin/eslint.js src` | **PASSED (0 errors)** | 26 non-blocking `@next/next/no-img-element` warnings |
-| Unit & MongoDB Integration Suite | `npm test` (`tsx tests/run-node-tests.ts`) | **PASSED (13/13 checks)** | Covers scrypt hashing, AES-256-GCM encryption, signed tokens, NoSQL/HTML sanitization, rate limiting, magic bytes/AV hook, Sharp WebP/AVIF/thumb pipeline, localization, RBAC, seed idempotency, Booking/Custom/HajjReg/JobApp/EmployerDemand/Inquiry persistence |
-| Production Build | `npm run build` (`next build`) | **PASSED (exit code 0)** | All public, admin, API, `robots.txt`, `sitemap.xml` routes compiled cleanly |
-| Playwright E2E & Visual Audit | `tsx tests/run-e2e-visual.ts` | **PASSED (all assertions)** | Verified against real production `next start` server on `127.0.0.1:3099` |
+| ESLint Check | `node ./node_modules/eslint/bin/eslint.js src` | **PASSED (0 errors, 0 warnings)** | Resolved all 26 `@next/next/no-img-element` warnings via `next/image` |
+| Unit & MongoDB Integration Suite | `npm test` (`tsx tests/run-node-tests.ts`) | **PASSED (14/14 checks)** | Preserved all 13 original checks + added `PageConfig` draft/publish & `getSearchCatalogData()` check |
+| Production Build | `node ./node_modules/next/dist/bin/next build` | **PASSED (exit code 0)** | All public, admin (`PageContent` visual editor), API, `robots.txt`, and `sitemap.xml` routes compiled cleanly |
+| Playwright E2E, Search & Visual Audit | `tsx tests/run-e2e-visual.ts` | **PASSED (all assertions)** | Verified against production `next start` server on `127.0.0.1:3099` |
 
 ---
 
-## 2. Observed E2E Workflows Verified
-1. **Intro Loader & Primary Content Visibility:** Primary H1 visible in **526ms** on desktop; white-background logo intro loader auto-dismissed cleanly without blocking usable content.
-2. **Multilingual Switching (`EN <-> বাংলা`):** Preserved route path (`/en` -> `/bn`), updated `<html lang="bn">`, and rendered Bengali translations.
-3. **Full Admin-to-Public Umrah Lifecycle:**
-   - Logged in at `/admin/login` using HTTP-only session cookie.
-   - Created and published new Umrah package in `/admin/umrah-packages`.
-   - Verified package appeared on `/en/umrah` and detail page `/en/umrah/[slug]`.
-   - Submitted customer Booking Request -> generated real MongoDB `BKG-*` reference number.
-   - Updated booking status to `Confirmed` in `/admin/bookings` -> persisted across page reload.
-   - Edited package price from `165,000` to `172,500` -> verified updated price rendered on `/en/umrah`.
-4. **All Public Submission Forms:** 5-Step Custom Umrah Builder (`CUM-*`), Hajj 3-Step Registration (`HREG-*`), Corporate Employer Demand (`EMP-*`), and Contact Inquiry (`INQ-*`) all verified in browser.
-5. **Mobile & Responsive Audit:** Verified zero horizontal overflow (`scrollWidth <= clientWidth`) on Desktop (`1440px`), Mobile (`375px`), and Narrow Mobile (`320px`), plus mobile accordion auto-close behavior.
-6. **SEO Endpoints:** Verified `/robots.txt` (`Disallow: /admin`) and `/sitemap.xml` (`/en/*` and `/bn/*` localized URLs).
+## 2. Observed Update & Regression Workflows Verified
+1. **Homepage Hero Photography & Search Stability:** Full-width photography rendered with `complete && naturalWidth > 0`, all 5 admin-managed slider dots verified, and user-entered search filter selections persisted when advancing across slides.
+2. **Floating 6-Service Navigation Panel:** Verified direct navigation & `aria-current="page"` URL highlight across all 6 routes (`/hajj`, `/umrah`, `/visa`, `/air-tickets`, `/tours`, `/medical-support`).
+3. **Geometrically Centered Search Bar (`centerDeltaPx: 0`):** Verified Left Banner CTA sits to the left, Primary Blue Search sits geometrically centered (`0px` delta), and Right Banner CTA sits cleanly to the right on desktop (`1440px`).
+4. **Context-Aware MongoDB Search Filters Across All 6 Services:**
+   - **Hajj:** Filtered by duration (`20` days -> VIP Short Duration)
+   - **Umrah:** Filtered by hotel distance (`0-800` -> 14 Days Umrah Package)
+   - **Visa & Overseas Jobs:** Filtered by country (`maldives`), SVG country flag cards verified
+   - **Air Tickets:** Split hero right-side search filtered `expat` category -> verified `49,000` schedule
+   - **Tour Packages:** Filtered `international` (Maldives) & switched to `Domestic Tours` (Cox's Bazar)
+   - **Medical Support:** Filtered `slip-support` -> verified `GAMCA Slip Support`
+5. **Admin Page Management (`/admin/page-content`):** Verified live editing of Umrah Hero Heading in `PageManagerEditor` -> `Publish Live` -> confirmed updated `<h1>` on `/en/umrah` -> restored clean heading.
+6. **Zero Broken Images & Scroll Animations + Reduced Motion:** Scrolled all pages (`/` + all 6 service landing pages) checking `img.complete && naturalWidth > 0` with zero broken visible images; verified `reducedMotion: "reduce"` at `1366px`.
+7. **Original Regression Suite Preserved:** Full Admin -> Public Umrah booking & price update flow (`BKG-*`), Custom 5-step Umrah (`CUM-*`), Hajj 3-step registration (`HREG-*`), Employer Demand (`EMP-*`), Visa Verification Hub, Management Board (12 roles), Photo Gallery, Contact Inquiry (`INQ-*`), `EN <-> বাংলা` route preservation, mobile (`375px` & `320px`) zero horizontal overflow + accordion, `/robots.txt`, `/sitemap.xml`, and unauthenticated `401` API check on `/api/admin/page-configs`.
 
 ---
 
 ## 3. Measured Performance Observations (Local Production Server)
-- **Homepage `DOMContentLoaded`:** `98ms` (Desktop 1440×900, localhost)
-- **Homepage `load` Event:** `435ms`
-- **Primary H1 Visible:** `526ms`
+Latest measured localhost production run (`tests/run-e2e-visual.ts` on `1440x900` Chromium):
+- **Homepage `DOMContentLoaded`:** `1084ms`
+- **Homepage `load` Event:** `1103ms`
+- **First Contentful Paint (FCP):** `816ms`
+- **Primary H1 Visible:** `1324ms` (well under 3000ms target)
 - **Shared First Load JS:** `103 kB`
-- **LCP / INP / Lighthouse Score:** Formal Google Lighthouse scores (`90+` Performance, `95+` Accessibility/SEO/Best Practices) and mobile 4G throttling measurements were not run via Lighthouse CLI in this local environment and should be recorded against the staging/production Ubuntu VPS over HTTPS.
+- **LCP / INP / Lighthouse Score:** Formal Google Lighthouse scores (`90+` Performance, `95+` Accessibility/SEO/Best Practices) and mobile 4G throttling measurements were not run via Lighthouse CLI in this local environment and remain to be measured on the target HTTPS Ubuntu VPS.
 
 ---
 
-## 4. Remaining External Dependencies (Per Section 31 & 34)
-- **Ubuntu VPS Provisioning:** External production MongoDB (`MONGODB_URI`), Nginx + Certbot SSL, and PM2 setup remain to be provisioned on the client's server.
-- **Client Content Confirmations (`/docs/OPEN-QUESTIONS.md`):** Confirm handwritten Management Board name spellings, official ATAB/IATA/HAAB/MORA license numbers, official email/social handles, and replace demonstration data (`isDemo: true`) before public launch.
+## 4. Remaining Dependencies & Notes
+- **Database Persistence (`USE_IN_MEMORY_DB=true`):** No external `mongod` service is installed on this Windows host; `.env.local` retains `USE_IN_MEMORY_DB=true` for isolated localhost verification. Provision persistent MongoDB (`MONGODB_URI`) on the production Ubuntu VPS before live go-live.
+- **Demo Assets & Content Confirmation:** 23 local WebP demonstration photos are documented in `docs/IMAGE-LICENSING.md` (`isDemo: true` records). Replace sample content and verify handwritten Management Board spellings & license numbers per `docs/OPEN-QUESTIONS.md`.

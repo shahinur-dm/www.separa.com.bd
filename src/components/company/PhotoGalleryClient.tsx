@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Image from "next/image";
 import { X, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
 import { localizeField, type AppLocale, type LocalizedText } from "@/lib/utils";
@@ -103,12 +104,13 @@ export function PhotoGalleryClient({
               onClick={() => setLightboxIdx(idx)}
               className="group overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white text-left shadow-xs transition-shadow hover:shadow-md"
             >
-              <div className="aspect-[4/3] overflow-hidden bg-[#EFF6FF]">
-                <img
+              <div className="relative aspect-[4/3] overflow-hidden bg-[#EFF6FF]">
+                <Image
                   src={img.thumbnailUrl || img.url}
                   alt={localizeField(img.altText, locale, "Gallery photo")}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  className="object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
               {img.caption && localizeField(img.caption, locale) && (
@@ -154,11 +156,16 @@ export function PhotoGalleryClient({
               <ChevronLeft className="h-6 w-6" />
             </button>
 
-            <img
-              src={openImage.url}
-              alt={localizeField(openImage.altText, locale, "Gallery image")}
-              className="max-h-[75vh] w-auto max-w-full rounded-xl object-contain"
-            />
+            <div className="relative h-[70vh] w-full max-w-4xl">
+              <Image
+                src={openImage.url}
+                alt={localizeField(openImage.altText, locale, "Gallery image")}
+                fill
+                sizes="90vw"
+                unoptimized
+                className="rounded-xl object-contain"
+              />
+            </div>
 
             <button
               type="button"

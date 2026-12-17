@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Play, ExternalLink } from "lucide-react";
 
 interface VideoEmbedCardProps {
@@ -57,11 +58,12 @@ export function VideoEmbedCard({
             className="group relative flex h-full w-full items-center justify-center overflow-hidden text-left"
           >
             {thumbnailUrl ? (
-              <img
+              <Image
                 src={thumbnailUrl}
                 alt={title}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                fill
+                sizes="(max-width: 768px) 100vw, 33vw"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
               />
             ) : null}
             <div className="absolute inset-0 bg-[#062B5B]/45 transition-colors group-hover:bg-[#062B5B]/35" />

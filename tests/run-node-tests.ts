@@ -37,7 +37,9 @@ import {
   PrivateDocument,
   AdminUser,
   MediaAsset,
+  PageConfig,
 } from "../src/models";
+import { getPageConfig, getSearchCatalogData } from "../src/lib/public-data";
 import sharp from "sharp";
 
 async function runTests() {
@@ -270,6 +272,24 @@ async function runTests() {
       roleName: "Super Admin",
     });
     assert.equal(await verifyPassword("AdminPass123!", admin.passwordHash), true);
+  });
+
+  await test("PageConfig draft/publish & real MongoDB search catalog data", async () => {
+    const catalog = await getSearchCatalogData();
+    assert.ok(catalog.hajjPkgs.length >= 2);
+    assert.ok(catalog.umrahPkgs.length >= 1);
+    assert.ok(catalog.countries.length >= 4);
+    assert.ok(catalog.jobs.length >= 4);
+    assert.ok(catalog.tickets.length >= 2);
+    assert.ok(catalog.tours.length >= 4);
+    assert.ok(catalog.medicals.length >= 4);
+
+    const cfg = await PageConfig.findOne({ pageKey: "hajj" }).lean();
+    assert.ok(cfg);
+    assert.equal(cfg.searchConfig.serviceKey, "hajj");
+    const pubCfg = await getPageConfig("hajj");
+    assert.ok(pubCfg);
+    assert.equal(pubCfg.pageKey, "hajj");
   });
 
   await disconnectDB();

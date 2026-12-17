@@ -1,11 +1,23 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Phone, MessageCircle, MapPin, ArrowRight, CheckCircle2, FileText } from "lucide-react";
+import {
+  Search,
+  Phone,
+  MessageCircle,
+  MapPin,
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  Globe2,
+  RotateCcw,
+} from "lucide-react";
 import { Badge, Button, Input } from "@/components/ui/primitives";
 import { buildWhatsAppUrl, localizeField, type AppLocale, type LocalizedText } from "@/lib/utils";
 import { JobApplicationForm } from "./JobApplicationForm";
+import { ScrollReveal } from "@/components/shared/ScrollReveal";
+import { CountryFlag } from "@/components/shared/CountryFlag";
 
 interface CountryDTO {
   _id: string;
@@ -53,6 +65,9 @@ export function VisaJobsClient({
   jobs,
   hotline,
   whatsappNumber,
+  initialCountry = "all",
+  initialPosition = "",
+  initialVisaCategory = "",
 }: {
   locale: AppLocale;
   countries: CountryDTO[];
@@ -60,12 +75,43 @@ export function VisaJobsClient({
   jobs: JobDTO[];
   hotline: string;
   whatsappNumber: string;
+  initialCountry?: string;
+  initialPosition?: string;
+  initialVisaCategory?: string;
 }) {
-  const jobTabs = countries.filter((c) => c.isJobTabVisible);
-  const [selectedCountry, setSelectedCountry] = useState<string>(jobTabs[0]?.slug || "all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const jobTabs = useMemo(() => countries.filter((c) => c.isJobTabVisible), [countries]);
+  const [selectedCountry, setSelectedCountry] = useState<string>(initialCountry || "all");
+  const [searchQuery, setSearchQuery] = useState(initialPosition);
+  const [countrySearch, setCountrySearch] = useState("");
+  const [visaCatFilter, setVisaCatFilter] = useState(initialVisaCategory);
   const [page, setPage] = useState(1);
   const [applyJob, setApplyJob] = useState<JobDTO | null>(null);
+
+  useEffect(() => {
+    setSelectedCountry(initialCountry || "all");
+    setSearchQuery(initialPosition || "");
+    setVisaCatFilter(initialVisaCategory || "");
+    setPage(1);
+  }, [initialCountry, initialPosition, initialVisaCategory]);
+
+  const visibleCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return jobTabs;
+    return jobTabs.filter(
+      (c) =>
+        c.name.en.toLowerCase().includes(q) ||
+        (c.name.bn && c.name.bn.toLowerCase().includes(q)) ||
+        c.slug.toLowerCase().includes(q)
+    );
+  }, [jobTabs, countrySearch]);
+
+  const jobCountByCountry = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const j of jobs) {
+      map[j.countrySlug] = (map[j.countrySlug] || 0) + 1;
+    }
+    return map;
+  }, [jobs]);
 
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -81,53 +127,152 @@ export function VisaJobsClient({
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
   const pagedJobs = filteredJobs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const countryVisas = visaInfos.filter((v) =>
-    selectedCountry === "all" ? true : v.countrySlug === selectedCountry
-  );
+  const countryVisas = useMemo(() => {
+    return visaInfos.filter((v) => {
+      if (selectedCountry !== "all" && v.countrySlug !== selectedCountry) return false;
+      if (visaCatFilter) {
+        const typeStr = `${v.visaType?.en || ""} ${v.visaType?.bn || ""}`.toLowerCase();
+        if (!typeStr.includes(visaCatFilter.toLowerCase())) return false;
+      }
+      return true;
+    });
+  }, [visaInfos, selectedCountry, visaCatFilter]);
+
+  const hasFilters = Boolean(selectedCountry !== "all" || searchQuery || visaCatFilter || countrySearch);
 
   return (
-    <div className="space-y-8">
-      {/* Country Tabs */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Country Job Tabs">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCountry("all");
-              setPage(1);
-            }}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-              selectedCountry === "all"
-                ? "bg-[#0057D9] text-white"
-                : "border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB]"
-            }`}
+    <div className="space-y-10">
+      {/* Screenshot 08 Inspired Country Flag Discovery Grid */}
+      <ScrollReveal>
+        <div className="rounded-3xl border border-[#E2E8F0] bg-[#EFF6FF]/45 p-5 sm:p-7">
+          <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0057D9]">
+                <Globe2 className="h-4 w-4" />
+                <span>{locale === "bn" ? "দেশভিত্তিক নিয়োগ ডিরেক্টরি" : "Country-Based Recruitment Directory"}</span>
+              </span>
+              <h2 className="mt-1 text-2xl font-extrabold text-[#062B5B]">
+                {locale === "bn" ? "গন্তব্য দেশ নির্বাচন করুন" : "Select Destination Country"}
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#64748B]" />
+                <Input
+                  value={countrySearch}
+                  onChange={(e) => setCountrySearch(e.target.value)}
+                  placeholder={locale === "bn" ? "দেশ খুঁজুন..." : "Search country..."}
+                  aria-label={locale === "bn" ? "দেশ খুঁজুন" : "Search country"}
+                  className="bg-white pl-10"
+                />
+              </div>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCountry("all");
+                    setSearchQuery("");
+                    setVisaCatFilter("");
+                    setCountrySearch("");
+                    setPage(1);
+                  }}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-xs font-bold text-[#0057D9] hover:bg-[#EFF6FF]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{locale === "bn" ? "রিসেট" : "Clear"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+            role="tablist"
+            aria-label="Country Job Filter Cards"
           >
-            {locale === "bn" ? "সকল দেশ" : "All Countries"}
-          </button>
-          {jobTabs.map((c) => (
             <button
-              key={c._id}
               type="button"
               role="tab"
-              aria-selected={selectedCountry === c.slug}
+              aria-selected={selectedCountry === "all"}
               onClick={() => {
-                setSelectedCountry(c.slug);
+                setSelectedCountry("all");
                 setPage(1);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${
-                selectedCountry === c.slug
-                  ? "bg-[#0057D9] text-white shadow-sm"
-                  : "border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB]"
+              className={`flex flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all ${
+                selectedCountry === "all"
+                  ? "border-[#0057D9] bg-[#0057D9] text-white shadow-md"
+                  : "border-[#E2E8F0] bg-white text-[#062B5B] hover:border-[#2563EB] hover:shadow-xs"
               }`}
             >
-              <span>{c.flagEmoji}</span>
-              <span>{localizeField(c.name, locale)}</span>
+              <span className="text-2xl" aria-hidden="true">🌍</span>
+              <div className="mt-3">
+                <div className="text-sm font-extrabold">
+                  {locale === "bn" ? "সকল দেশ" : "All Countries"}
+                </div>
+                <div
+                  className={`mt-0.5 text-xs font-semibold ${
+                    selectedCountry === "all" ? "text-blue-100" : "text-[#64748B]"
+                  }`}
+                >
+                  {jobs.length} {locale === "bn" ? "টি পদ" : "Openings"}
+                </div>
+              </div>
             </button>
-          ))}
+
+            {visibleCountries.map((c) => {
+              const isSelected = selectedCountry === c.slug;
+              const count = jobCountByCountry[c.slug] || 0;
+              return (
+                <button
+                  key={c._id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    setSelectedCountry(c.slug);
+                    setPage(1);
+                  }}
+                  className={`flex flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all ${
+                    isSelected
+                      ? "border-[#0057D9] bg-[#0057D9] text-white shadow-md"
+                      : "border-[#E2E8F0] bg-white text-[#062B5B] hover:border-[#2563EB] hover:shadow-xs"
+                  }`}
+                >
+                  <span className="inline-flex" aria-hidden="true">
+                    <CountryFlag slug={c.slug} />
+                  </span>
+                  <div className="mt-3">
+                    <div className="text-sm font-extrabold">{localizeField(c.name, locale)}</div>
+                    <div
+                      className={`mt-0.5 text-xs font-semibold ${
+                        isSelected ? "text-blue-100" : "text-[#64748B]"
+                      }`}
+                    >
+                      {count} {locale === "bn" ? "টি চাকরি" : count === 1 ? "Position" : "Positions"}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </ScrollReveal>
+
+      {/* Active Job Filter & Search Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-xl font-extrabold text-[#062B5B]">
+            {locale === "bn" ? "উপলব্ধ চাকরির তালিকা" : "Available Overseas Positions"}
+          </h3>
+          <p className="text-xs text-[#64748B]">
+            {locale === "bn"
+              ? `মোট ${filteredJobs.length}টি তালিকাভুক্ত সুযোগ`
+              : `Showing ${filteredJobs.length} verified recruitment listing(s)`}
+          </p>
         </div>
 
-        {/* Job Search */}
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-80">
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#64748B]" />
           <Input
             value={searchQuery}
@@ -135,7 +280,8 @@ export function VisaJobsClient({
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            placeholder={locale === "bn" ? "চাকরির পদ খুঁজুন..." : "Search job position..."}
+            placeholder={locale === "bn" ? "চাকরির পদ বা দায়িত্ব খুঁজুন..." : "Filter by job position or duty..."}
+            aria-label={locale === "bn" ? "চাকরির পদ খুঁজুন" : "Filter by job position"}
             className="pl-10"
           />
         </div>
@@ -158,8 +304,8 @@ export function VisaJobsClient({
               <tr>
                 <td colSpan={5} className="px-5 py-10 text-center text-[#64748B]">
                   {locale === "bn"
-                    ? "এই দেশে বর্তমানে কোনো তালিকাভুক্ত চাকরি নেই।"
-                    : "No job listings match your filter."}
+                    ? "এই ফিল্টারে বর্তমানে কোনো তালিকাভুক্ত চাকরি নেই।"
+                    : "No job listings match your selected filter."}
                 </td>
               </tr>
             ) : (
@@ -175,7 +321,7 @@ export function VisaJobsClient({
                   <tr key={job._id} className="hover:bg-[#EFF6FF]/40">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">{job.flagEmoji}</span>
+                        <CountryFlag slug={job.countrySlug} className="h-5 w-7 shrink-0" />
                         <div>
                           <Link
                             href={`/${locale}/visa/jobs/${job.slug}`}
@@ -332,45 +478,47 @@ export function VisaJobsClient({
 
       {/* Country Visa Information Guide */}
       {countryVisas.length > 0 && (
-        <div className="pt-4">
-          <h2 className="mb-4 flex items-center gap-2 text-xl font-extrabold text-[#062B5B]">
-            <FileText className="h-5 w-5 text-[#0057D9]" />
-            <span>
-              {locale === "bn" ? "ভিসা ও প্রয়োজনীয় ডকুমেন্ট তথ্য" : "Visa Information & Documentation Guide"}
-            </span>
-          </h2>
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {countryVisas.map((v) => {
-              const docs =
-                locale === "bn" && v.requiredDocuments?.bn?.length
-                  ? v.requiredDocuments.bn
-                  : v.requiredDocuments?.en || [];
-              return (
-                <div key={v._id} className="rounded-2xl border border-[#E2E8F0] bg-[#EFF6FF]/40 p-5">
-                  <Badge variant="blue">{v.countrySlug.toUpperCase()}</Badge>
-                  <h3 className="mt-2 font-bold text-[#062B5B]">{localizeField(v.title, locale)}</h3>
-                  <p className="mt-1 text-xs text-[#64748B]">{localizeField(v.description, locale)}</p>
-                  <div className="mt-3 space-y-1 text-xs">
-                    <div>
-                      <strong>Type:</strong> {localizeField(v.visaType, locale)}
+        <ScrollReveal>
+          <div className="pt-4">
+            <h2 className="mb-4 flex items-center gap-2 text-xl font-extrabold text-[#062B5B]">
+              <FileText className="h-5 w-5 text-[#0057D9]" />
+              <span>
+                {locale === "bn" ? "ভিসা ও প্রয়োজনীয় ডকুমেন্ট তথ্য" : "Visa Information & Documentation Guide"}
+              </span>
+            </h2>
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {countryVisas.map((v) => {
+                const docs =
+                  locale === "bn" && v.requiredDocuments?.bn?.length
+                    ? v.requiredDocuments.bn
+                    : v.requiredDocuments?.en || [];
+                return (
+                  <div key={v._id} className="rounded-2xl border border-[#E2E8F0] bg-[#EFF6FF]/40 p-5">
+                    <Badge variant="blue">{v.countrySlug.toUpperCase()}</Badge>
+                    <h3 className="mt-2 font-bold text-[#062B5B]">{localizeField(v.title, locale)}</h3>
+                    <p className="mt-1 text-xs text-[#64748B]">{localizeField(v.description, locale)}</p>
+                    <div className="mt-3 space-y-1 text-xs">
+                      <div>
+                        <strong>Type:</strong> {localizeField(v.visaType, locale)}
+                      </div>
+                      <div>
+                        <strong>Processing:</strong> {localizeField(v.processingTime, locale)}
+                      </div>
                     </div>
-                    <div>
-                      <strong>Processing:</strong> {localizeField(v.processingTime, locale)}
-                    </div>
+                    <ul className="mt-3 space-y-1 text-xs text-[#0F172A]">
+                      {docs.slice(0, 4).map((d, i) => (
+                        <li key={i} className="flex items-start gap-1.5">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0057D9]" />
+                          <span>{d}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <ul className="mt-3 space-y-1 text-xs text-[#0F172A]">
-                    {docs.slice(0, 4).map((d, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0057D9]" />
-                        <span>{d}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </ScrollReveal>
       )}
 
       {/* Quick Apply Modal */}

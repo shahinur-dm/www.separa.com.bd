@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 interface IntroLoaderProps {
   logoUrl: string;
@@ -66,9 +67,13 @@ export function IntroLoader({
     >
       <div className="animate-intro-logo flex flex-col items-center gap-6 px-6 text-center">
         {/* Preserve exact uploaded logo and aspect ratio */}
-        <img
+        <Image
           src={logoUrl || "/images/brand/shukran-separa-logo.png"}
           alt="Shukran Air International & SEPARA Overseas"
+          width={239}
+          height={111}
+          priority
+          unoptimized={logoUrl.startsWith("blob:") || logoUrl.startsWith("data:")}
           className="h-auto w-56 max-w-[75vw] object-contain sm:w-64"
         />
         <div className="flex flex-col items-center gap-2">

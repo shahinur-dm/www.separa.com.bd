@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Lock, AlertCircle, ShieldCheck } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
@@ -40,9 +41,12 @@ export default function AdminLoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#062B5B] to-[#0057D9] p-4">
       <div className="w-full max-w-md rounded-3xl border border-white/20 bg-white p-8 shadow-2xl">
         <div className="flex flex-col items-center text-center">
-          <img
+          <Image
             src="/images/brand/shukran-separa-logo.png"
             alt="Shukran Air International & SEPARA Overseas"
+            width={239}
+            height={111}
+            priority
             className="h-14 w-auto object-contain"
           />
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#0057D9]">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Phone,
@@ -127,9 +128,13 @@ export function SiteHeader({
       {/* Main Sticky Navigation */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5">
         <Link href={`/${locale}`} className="flex shrink-0 items-center gap-3 focus-visible:outline-none">
-          <img
+          <Image
             src={logoUrl || "/images/brand/shukran-separa-logo.png"}
             alt="Shukran Air International & SEPARA Overseas"
+            width={239}
+            height={111}
+            priority
+            unoptimized={logoUrl.startsWith("blob:") || logoUrl.startsWith("data:")}
             className="h-12 w-auto max-w-[170px] object-contain sm:h-14"
           />
         </Link>

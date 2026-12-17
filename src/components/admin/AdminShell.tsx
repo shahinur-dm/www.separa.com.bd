@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
@@ -78,9 +79,11 @@ export function AdminShell({
           {!collapsed && (
             <Link href="/admin" className="flex items-center gap-2.5">
               <div className="rounded-lg bg-white px-2 py-1">
-                <img
+                <Image
                   src="/images/brand/shukran-separa-logo.png"
                   alt="Logo"
+                  width={239}
+                  height={111}
                   className="h-7 w-auto object-contain"
                 />
               </div>

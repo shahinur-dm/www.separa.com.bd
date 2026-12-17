@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   MapPin,
   Phone,
@@ -75,9 +76,12 @@ export function SiteFooter({
           {/* COLUMN 1 — OFFICE & CONTACT */}
           <div className="space-y-4">
             <div className="inline-flex rounded-2xl bg-white p-3 shadow-sm">
-              <img
+              <Image
                 src={logoUrl || "/images/brand/shukran-separa-logo.png"}
                 alt={companyName}
+                width={239}
+                height={111}
+                unoptimized={logoUrl.startsWith("blob:") || logoUrl.startsWith("data:")}
                 className="h-12 w-auto object-contain"
               />
             </div>

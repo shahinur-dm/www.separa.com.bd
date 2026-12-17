@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, XCircle, MapPin, Plane, Building2, Utensils, Bus } from "lucide-react";
 import { connectDB } from "@/lib/db";
@@ -45,10 +46,15 @@ export default async function HajjDetailPage({
 
         <div className="mt-6 grid gap-8 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
-            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B]">
-              {pkg.coverImage && (
-                <img src={pkg.coverImage} alt={title} className="h-72 w-full object-cover sm:h-96" />
-              )}
+            <div className="relative h-72 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#062B5B] sm:h-96">
+              <Image
+                src={pkg.coverImage || "/images/demo/hero-hajj.webp"}
+                alt={title}
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 66vw"
+                className="object-cover"
+              />
             </div>
 
             <div>
