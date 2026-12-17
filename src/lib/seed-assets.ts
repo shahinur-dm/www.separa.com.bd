@@ -236,15 +236,24 @@ function buildSvg(spec: DemoImageSpec): string {
 
 export async function ensureDemoImages(): Promise<void> {
   const dir = path.resolve(process.cwd(), "public", "images", "demo");
-  await fs.mkdir(dir, { recursive: true });
+  try {
+    await fs.mkdir(dir, { recursive: true });
+  } catch {
+    // Read-only serverless filesystem (e.g., Vercel); pre-built static demo assets exist in public/images/demo
+    return;
+  }
 
   for (const spec of DEMO_IMAGES) {
     const outPath = path.join(dir, spec.filename);
     try {
       await fs.access(outPath);
     } catch {
-      const svgBuffer = Buffer.from(buildSvg(spec));
-      await sharp(svgBuffer).webp({ quality: 84 }).toFile(outPath);
+      try {
+        const svgBuffer = Buffer.from(buildSvg(spec));
+        await sharp(svgBuffer).webp({ quality: 84 }).toFile(outPath);
+      } catch {
+        // Ignore write failure on read-only deployment filesystems
+      }
     }
   }
 }

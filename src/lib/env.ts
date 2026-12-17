@@ -27,8 +27,12 @@ export function getEnv() {
     privateDocEncryptionKey: process.env.PRIVATE_DOC_ENCRYPTION_KEY || getDevFallbackSecret("doc-enc"),
     privateDocTokenSecret: process.env.PRIVATE_DOC_TOKEN_SECRET || getDevFallbackSecret("doc-token"),
     storageDriver: (process.env.STORAGE_DRIVER || "local") as "local" | "s3",
-    uploadDir: process.env.UPLOAD_DIR || "./storage/uploads",
-    privateStorageDir: process.env.PRIVATE_STORAGE_DIR || "./storage/private",
+    uploadDir:
+      process.env.UPLOAD_DIR ||
+      (process.env.VERCEL === "1" ? "/tmp/shukran-uploads" : "./storage/uploads"),
+    privateStorageDir:
+      process.env.PRIVATE_STORAGE_DIR ||
+      (process.env.VERCEL === "1" ? "/tmp/shukran-private" : "./storage/private"),
     maxImageUploadBytes: Number(process.env.MAX_IMAGE_UPLOAD_MB || 10) * 1024 * 1024,
     maxPrivateDocBytes: Number(process.env.MAX_PRIVATE_DOC_MB || 8) * 1024 * 1024,
   };
