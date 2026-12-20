@@ -10,6 +10,8 @@ export interface IWebsiteSettings extends Document {
   shukranLogoAlt: { en: string; bn: string };
   separaLogoUrl: string;
   separaLogoAlt: { en: string; bn: string };
+  customFaviconEnabled: boolean;
+  faviconVersion: string;
   introLoaderEnabled: boolean;
   introLoaderMaxMs: number;
   defaultHajjYear: string;
@@ -46,6 +48,8 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
       type: LocalizedTextSchema,
       default: () => ({ en: "SEPARA Overseas (RL-2445)", bn: "সিপারা ওভারসিজ (RL-2445)" }),
     },
+    customFaviconEnabled: { type: Boolean, default: false },
+    faviconVersion: { type: String, default: "1" },
     introLoaderEnabled: { type: Boolean, default: true },
     introLoaderMaxMs: { type: Number, default: 650 },
     defaultHajjYear: { type: String, default: "2028" },
@@ -437,8 +441,45 @@ const PageConfigSchema = new Schema<IPageConfig>(
   { timestamps: true }
 );
 
+export interface IFaviconBundle extends Document {
+  key: "draft" | "published";
+  version: string;
+  sourceName: string;
+  mimeType: string;
+  assets: {
+    "favicon.ico": Buffer;
+    "favicon-16x16.png": Buffer;
+    "favicon-32x32.png": Buffer;
+    "favicon-48x48.png": Buffer;
+    "apple-touch-icon.png": Buffer;
+    "icon-192x192.png": Buffer;
+    "icon-512x512.png": Buffer;
+  };
+}
+
+const FaviconBundleSchema = new Schema<IFaviconBundle>(
+  {
+    key: { type: String, enum: ["draft", "published"], required: true, unique: true },
+    version: { type: String, required: true, default: "1" },
+    sourceName: { type: String, default: "" },
+    mimeType: { type: String, default: "image/png" },
+    assets: {
+      "favicon.ico": { type: Buffer, required: true },
+      "favicon-16x16.png": { type: Buffer, required: true },
+      "favicon-32x32.png": { type: Buffer, required: true },
+      "favicon-48x48.png": { type: Buffer, required: true },
+      "apple-touch-icon.png": { type: Buffer, required: true },
+      "icon-192x192.png": { type: Buffer, required: true },
+      "icon-512x512.png": { type: Buffer, required: true },
+    },
+  },
+  { timestamps: true }
+);
+
 export const WebsiteSettings: Model<IWebsiteSettings> =
   mongoose.models.WebsiteSettings || mongoose.model<IWebsiteSettings>("WebsiteSettings", WebsiteSettingsSchema);
+export const FaviconBundle: Model<IFaviconBundle> =
+  mongoose.models.FaviconBundle || mongoose.model<IFaviconBundle>("FaviconBundle", FaviconBundleSchema);
 export const Navigation: Model<INavigationItem & Document> =
   mongoose.models.Navigation || mongoose.model<INavigationItem & Document>("Navigation", NavigationSchema);
 export const HomepageSection: Model<IHomepageSection> =

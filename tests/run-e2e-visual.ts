@@ -357,11 +357,77 @@ async function main() {
     await page.getByText("Administrative Dashboard").waitFor({ state: "visible" });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-desktop.png") });
 
-    // Admin Website Settings (Horizontal Logos Preview)
+    // Admin Website Settings (Horizontal Logos & Favicon Management Preview + Live Flow)
     await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: "load" });
     await page.getByText("Horizontal Brand Logos").waitFor({ state: "visible" });
+    await page.getByText("Favicon Management").waitFor({ state: "visible" });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-settings-logos.png") });
+
+    // Check favicon links across public EN, public BN, subpage, Admin Login & Admin Dashboard
+    for (const checkUrl of ["/en", "/bn", "/en/hajj", "/admin/login", "/admin"]) {
+      await page.goto(`${BASE_URL}${checkUrl}`, { waitUntil: "load" });
+      const headIcons = await page.evaluate(() => ({
+        icons: Array.from(document.querySelectorAll('link[rel*="icon"]')).map((el) => el.getAttribute("href")),
+        apple: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href"),
+        manifest: document.querySelector('link[rel="manifest"]')?.getAttribute("href"),
+      }));
+      assert.ok(
+        headIcons.icons.some((h) => h && h.includes("favicon")),
+        `${checkUrl} missing favicon <link> tags`
+      );
+      assert.ok(headIcons.apple && headIcons.apple.includes("apple-touch-icon.png"), `${checkUrl} missing apple-touch-icon`);
+      assert.ok(headIcons.manifest && headIcons.manifest.includes("site.webmanifest"), `${checkUrl} missing manifest`);
+    }
+
+    for (const assetPath of [
+      "/favicon.ico",
+      "/favicon-16x16.png",
+      "/favicon-32x32.png",
+      "/favicon-48x48.png",
+      "/apple-touch-icon.png",
+      "/icon-192x192.png",
+      "/icon-512x512.png",
+      "/site.webmanifest",
+      "/api/favicon/site.webmanifest",
+    ]) {
+      const assetRes = await fetch(`${BASE_URL}${assetPath}`);
+      assert.equal(assetRes.status, 200, `Expected 200 for ${assetPath}`);
+    }
+
+    // Upload, preview, auto-resize, save & restore custom favicon in Admin Settings
+    const sharpLib = (await import("sharp")).default;
+    const customPng = await sharpLib({
+      create: { width: 256, height: 256, channels: 4, background: { r: 6, g: 43, b: 91, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: "load" });
+    await page.locator('input[aria-label="Upload favicon file"]').setInputFiles({
+      name: "custom-test-favicon.png",
+      mimeType: "image/png",
+      buffer: customPng,
+    });
+    await page.getByText(/Draft Preview Staged/i).waitFor({ state: "visible", timeout: 8000 });
+    await page.getByRole("button", { name: /Save Favicon Changes/i }).click();
+    await page.getByText(/Custom favicon saved/i).waitFor({ state: "visible", timeout: 8000 });
+
+    await page.goto(`${BASE_URL}/en`, { waitUntil: "load" });
+    const customHref = await page.locator('link[rel="icon"][sizes="32x32"]').first().getAttribute("href");
+    assert.ok(customHref && customHref.startsWith("/api/favicon/favicon-32x32.png?v="), `Expected custom versioned favicon href, got ${customHref}`);
+    const customRes = await fetch(`${BASE_URL}${customHref}`);
+    assert.equal(customRes.status, 200);
+
+    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: "load" });
+    await page.getByRole("button", { name: /Restore Default Brand Favicon/i }).click();
+    await page.getByText(/Restored original default brand favicon/i).waitFor({ state: "visible", timeout: 8000 });
+
+    await page.goto(`${BASE_URL}/bn`, { waitUntil: "load" });
+    const restoredHref = await page.locator('link[rel="icon"][sizes="32x32"]').first().getAttribute("href");
+    assert.ok(restoredHref && restoredHref.startsWith("/favicon-32x32.png?v="), `Expected restored brand favicon href, got ${restoredHref}`);
+    assert.notEqual(restoredHref, "/favicon-32x32.png?v=1", "Expected cache-busting version bump after restore");
+    console.log("PASS: Favicon assets, multi-route <head> metadata & Admin upload/resize/save/restore verified");
 
     // Admin Hero Slider & Media Library Screenshots
     await page.goto(`${BASE_URL}/admin/banners`, { waitUntil: "load" });

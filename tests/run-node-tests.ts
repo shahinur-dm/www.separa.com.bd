@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import assert from "node:assert/strict";
 import {
   hashPassword,
@@ -41,6 +43,13 @@ import {
   PageConfig,
 } from "../src/models";
 import { ensureConnectedAndSeeded, getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "../src/lib/public-data";
+import {
+  generateFaviconBundle,
+  FAVICON_PNG_SPECS,
+  isIcoBuffer,
+} from "../src/lib/storage/favicon";
+import { buildFaviconMetadataFields } from "../src/lib/favicon-config";
+import { FaviconBundle } from "../src/models/site";
 import sharp from "sharp";
 
 async function runTests() {
@@ -300,6 +309,46 @@ async function runTests() {
     const pubCfg = await getPageConfig("hajj");
     assert.ok(pubCfg);
     assert.equal(pubCfg.pageKey, "hajj");
+  });
+
+  await test("Favicon suite generation, multi-size ICO packing & metadata cache-busting", async () => {
+    const publicDir = path.resolve(process.cwd(), "public");
+    for (const spec of FAVICON_PNG_SPECS) {
+      const buf = await fs.readFile(path.join(publicDir, spec.name));
+      const meta = await sharp(buf).metadata();
+      assert.equal(meta.width, spec.size, `${spec.name} width must be ${spec.size}`);
+      assert.equal(meta.height, spec.size, `${spec.name} height must be ${spec.size}`);
+    }
+    const icoBuf = await fs.readFile(path.join(publicDir, "favicon.ico"));
+    assert.equal(isIcoBuffer(icoBuf), true);
+    assert.equal(icoBuf.readUInt16LE(4), 3, "favicon.ico must pack 16, 32, and 48px icons");
+
+    const manifestRaw = await fs.readFile(path.join(publicDir, "site.webmanifest"), "utf8");
+    const manifestJson = JSON.parse(manifestRaw);
+    assert.ok(Array.isArray(manifestJson.icons) && manifestJson.icons.length === 2);
+
+    // Test auto-resizing from a custom PNG uploaded buffer & MongoDB FaviconBundle
+    const sampleImg = await sharp({
+      create: { width: 256, height: 256, channels: 4, background: { r: 0, g: 87, b: 217, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const customBundle = await generateFaviconBundle(sampleImg);
+    assert.equal(isIcoBuffer(customBundle["favicon.ico"]), true);
+    const m180 = await sharp(customBundle["apple-touch-icon.png"]).metadata();
+    assert.equal(m180.width, 180);
+    assert.equal(m180.height, 180);
+
+    const savedFav = await FaviconBundle.findOneAndUpdate(
+      { key: "published" },
+      { $set: { key: "published", version: "999", sourceName: "unit.png", mimeType: "image/png", assets: customBundle } },
+      { upsert: true, new: true }
+    );
+    assert.equal(savedFav.version, "999");
+
+    const customMeta = buildFaviconMetadataFields({ customFaviconEnabled: true, faviconVersion: "999" });
+    assert.equal(customMeta.manifest, "/api/favicon/site.webmanifest?v=999");
+    await FaviconBundle.deleteOne({ key: "published" });
   });
 
   await disconnectDB();

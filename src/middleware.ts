@@ -17,7 +17,11 @@ export default function middleware(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname === "/sitemap.xml" ||
     pathname === "/robots.txt" ||
-    pathname === "/favicon.ico"
+    pathname === "/site.webmanifest" ||
+    pathname === "/favicon.ico" ||
+    pathname.startsWith("/favicon-") ||
+    pathname.startsWith("/apple-touch-icon") ||
+    pathname.startsWith("/icon-")
   ) {
     return NextResponse.next();
   }

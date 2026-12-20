@@ -27,6 +27,8 @@ export async function PUT(request: NextRequest) {
   delete clean._id;
   delete clean.key;
   delete clean.whatsappClicksCount;
+  delete clean.customFaviconEnabled;
+  delete clean.faviconVersion;
 
   await connectDB();
   const updated = await WebsiteSettings.findOneAndUpdate(
