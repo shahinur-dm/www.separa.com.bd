@@ -11,6 +11,7 @@ import {
   type SearchCatalogData,
   type ServiceTabKey,
 } from "@/components/search/ServiceSearchPanel";
+import { HeroServiceGrid, type HeroServiceItemDTO } from "@/components/home/HeroServiceGrid";
 
 export interface BannerDTO {
   _id: string;
@@ -32,6 +33,7 @@ export interface BannerDTO {
 
 interface HeroSliderProps {
   banners: BannerDTO[];
+  heroServices?: HeroServiceItemDTO[];
   locale: AppLocale;
   whatsappNumber: string;
   catalog: SearchCatalogData;
@@ -74,7 +76,13 @@ function mapObjectPosition(focal?: string): string {
   }
 }
 
-export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSliderProps) {
+export function HeroSlider({
+  banners,
+  heroServices,
+  locale,
+  whatsappNumber,
+  catalog,
+}: HeroSliderProps) {
   const prefersReducedMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -149,6 +157,11 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
         if (e.key === "ArrowRight") handleNext();
       }}
       onTouchStart={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest("a,button,form,input,select,textarea,[data-testid='hero-service-grid']")) {
+          touchStartX.current = null;
+          return;
+        }
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
       onTouchEnd={(e) => {
@@ -164,7 +177,7 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
     >
       {/* Full-width edge-to-edge background banner */}
       <div className="relative overflow-hidden bg-[#062B5B] text-white">
-        <div className="relative min-h-[380px] sm:min-h-[430px] lg:min-h-[470px]">
+        <div className="relative min-h-[450px] sm:min-h-[490px] lg:min-h-[530px]">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={active._id}
@@ -206,8 +219,12 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
           />
           <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#062B5B]/40 via-transparent to-[#062B5B]/80" />
 
-          {/* Centered Editorial Content */}
-          <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-4 pb-28 pt-10 text-center sm:pb-36 sm:pt-14 lg:pb-40 lg:pt-16">
+          {/* Upper 6-Service Direct Navigation Grid (independent from carousel state) + Hero Copy */}
+          <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center px-3 pb-24 pt-4 text-center sm:px-4 sm:pb-32 sm:pt-7 lg:pb-36 lg:pt-8">
+            <div className="mb-5 w-full sm:mb-6">
+              <HeroServiceGrid locale={locale} services={heroServices} />
+            </div>
+
             {active.badgeText && (
               <motion.span
                 key={`badge-${active._id}`}
@@ -225,7 +242,7 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
               initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.42, delay: 0.04 }}
-              className="mt-3 max-w-4xl text-balance text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm sm:text-4xl lg:text-[46px]"
+              className="mt-2.5 max-w-4xl text-balance text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm sm:text-4xl lg:text-[42px]"
             >
               {localizeField(active.heading, locale)}
             </motion.h1>
@@ -236,7 +253,7 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, delay: 0.08 }}
-                className="mt-3 max-w-2xl text-sm leading-relaxed text-blue-50/95 sm:text-base lg:text-lg"
+                className="mt-2.5 max-w-2xl text-sm leading-relaxed text-blue-50/95 sm:text-base lg:text-lg"
               >
                 {localizeField(active.description, locale)}
               </motion.p>
@@ -297,14 +314,15 @@ export function HeroSlider({ banners, locale, whatsappNumber, catalog }: HeroSli
         </div>
       </div>
 
-      {/* Overlapping Floating Service Tabs & Search Panel */}
-      <div className="relative z-20 mx-auto -mt-20 max-w-6xl px-4 sm:-mt-28 lg:-mt-28">
+      {/* Overlapping Dynamic Service Search Panel (tabs not duplicated below top hero grid) */}
+      <div className="relative z-20 mx-auto -mt-16 max-w-6xl px-4 sm:-mt-24 lg:-mt-24">
         <ServiceSearchPanel
           locale={locale}
           activeService={activeService}
           catalog={catalog}
           leftAction={primarySlot}
           rightAction={rightSlot}
+          hideTabs={true}
           searchButtonLabel={locale === "bn" ? "অনুসন্ধান করুন" : "Search"}
           onUserInteract={() => {
             if (userLockedService === null) {

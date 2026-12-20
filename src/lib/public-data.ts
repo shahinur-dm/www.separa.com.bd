@@ -31,8 +31,85 @@ import {
   Airline,
 } from "@/models";
 import { DEFAULT_PAGE_CONFIGS } from "@/lib/page-config-defaults";
+import {
+  DEFAULT_HERO_SERVICES,
+  DEFAULT_FOOTER_QUICK_LINKS,
+  ENHANCED_VERIFICATION_PRESETS,
+  ADDITIONAL_VERIFICATION_LINKS,
+} from "@/lib/portal-defaults";
 
 let seedingPromise: Promise<void> | null = null;
+let upgradePromise: Promise<void> | null = null;
+
+async function runIdempotentPortalUpgrade() {
+  // 1. Ensure horizontal Shukran + SEPARA logo URLs exist if not yet set by admin
+  await WebsiteSettings.updateOne(
+    {
+      key: "primary",
+      $or: [{ shukranLogoUrl: { $exists: false } }, { shukranLogoUrl: "" }],
+    },
+    {
+      $set: {
+        shukranLogoUrl: "/images/brand/shukran-logo.png",
+        shukranLogoAlt: { en: "Shukran Air International", bn: "শুকরান এয়ার ইন্টারন্যাশনাল" },
+        separaLogoUrl: "/images/brand/separa-logo.png",
+        separaLogoAlt: { en: "SEPARA Overseas (RL-2445)", bn: "সিপারা ওভারসিজ (RL-2445)" },
+      },
+    }
+  );
+
+  // 2. Ensure the 6 mandatory Hero Service Shortcuts exist (never overwrite edited titles/icons/routes)
+  const heroSvcCount = await Service.countDocuments({ placement: "hero-shortcut" });
+  if (heroSvcCount === 0) {
+    for (const svc of DEFAULT_HERO_SERVICES) {
+      await Service.updateOne(
+        { slug: svc.slug },
+        { $setOnInsert: svc },
+        { upsert: true }
+      );
+    }
+  }
+
+  // 3. Ensure the 12 Footer Quick Links exist (never overwrite edited links)
+  const quickLinkCount = await Navigation.countDocuments({ location: "footer-quick-link" });
+  if (quickLinkCount === 0) {
+    await Navigation.insertMany(DEFAULT_FOOTER_QUICK_LINKS);
+  }
+
+  // 4. Enrich existing VerificationLink items with step-by-step fields without overwriting edits
+  for (const preset of ENHANCED_VERIFICATION_PRESETS) {
+    await VerificationLink.updateMany(
+      {
+        portalUrl: preset.portalUrl,
+        $or: [{ sourceReference: { $exists: false } }, { sourceReference: "" }],
+      },
+      {
+        $set: {
+          serviceType: preset.serviceType,
+          visaCategory: preset.visaCategory,
+          sourceReference: preset.sourceReference,
+          passportRequirements: preset.passportRequirements,
+          requiredDocuments: preset.requiredDocuments,
+          instructionSteps: preset.instructionSteps,
+        },
+      }
+    );
+  }
+
+  // 5. Add new official verification resources (Italy, Ami Probashi, e-Passport) if missing
+  for (const extra of ADDITIONAL_VERIFICATION_LINKS) {
+    const exists = await VerificationLink.countDocuments({ portalUrl: extra.portalUrl });
+    if (exists === 0) {
+      await VerificationLink.create(extra);
+    }
+  }
+
+  // 6. Ensure Maldives & Italy appear in Verification Hub country selector
+  await Country.updateMany(
+    { slug: { $in: ["maldives", "italy"] } },
+    { $set: { isVerificationVisible: true } }
+  );
+}
 
 export async function ensureConnectedAndSeeded() {
   await connectDB();
@@ -40,14 +117,18 @@ export async function ensureConnectedAndSeeded() {
   if (count === 0) {
     if (!seedingPromise) {
       seedingPromise = seedInitialDatabase()
-        .then(() => {})
+        .then(() => runIdempotentPortalUpgrade())
         .finally(() => {
           seedingPromise = null;
         });
     }
     await seedingPromise;
   } else {
-    const pageCfgCount = await PageConfig.countDocuments();
+    const [pageCfgCount, heroSvcCount, quickLinkCount] = await Promise.all([
+      PageConfig.countDocuments(),
+      Service.countDocuments({ placement: "hero-shortcut" }),
+      Navigation.countDocuments({ location: "footer-quick-link" }),
+    ]);
     if (pageCfgCount === 0) {
       for (const cfg of DEFAULT_PAGE_CONFIGS) {
         await PageConfig.updateOne(
@@ -56,6 +137,14 @@ export async function ensureConnectedAndSeeded() {
           { upsert: true }
         );
       }
+    }
+    if (heroSvcCount === 0 || quickLinkCount === 0) {
+      if (!upgradePromise) {
+        upgradePromise = runIdempotentPortalUpgrade().finally(() => {
+          upgradePromise = null;
+        });
+      }
+      await upgradePromise;
     }
   }
 }
@@ -76,20 +165,26 @@ export function serializeDoc<T>(doc: T): Serialized<T> {
 
 export async function getSiteShellData() {
   await ensureConnectedAndSeeded();
-  const [settings, navigation] = await Promise.all([
+  const [settings, navigation, footerQuickLinks] = await Promise.all([
     WebsiteSettings.findOne({ key: "primary" }).lean(),
-    Navigation.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+    Navigation.find({ isActive: true, location: { $in: ["header", "footer"] } })
+      .sort({ displayOrder: 1 })
+      .lean(),
+    Navigation.find({ isActive: true, location: "footer-quick-link" })
+      .sort({ displayOrder: 1 })
+      .lean(),
   ]);
   return {
     settings: serializeDoc(settings),
     navigation: serializeDoc(navigation),
+    footerQuickLinks: serializeDoc(footerQuickLinks),
   };
 }
 
 export async function getHomepageData() {
   await ensureConnectedAndSeeded();
   const now = new Date();
-  const [sections, banners, services, hajjPackages, umrahPackages, tourPackages, videos, accreditations] =
+  const [sections, banners, heroServices, services, hajjPackages, umrahPackages, tourPackages, videos, accreditations] =
     await Promise.all([
       HomepageSection.find({ isVisible: true }).sort({ displayOrder: 1 }).lean(),
       Banner.find({
@@ -101,7 +196,8 @@ export async function getHomepageData() {
       })
         .sort({ displayOrder: 1 })
         .lean(),
-      Service.find({ isPublished: true }).sort({ displayOrder: 1 }).lean(),
+      Service.find({ isPublished: true, placement: "hero-shortcut" }).sort({ displayOrder: 1 }).lean(),
+      Service.find({ isPublished: true, placement: { $ne: "hero-shortcut" } }).sort({ displayOrder: 1 }).lean(),
       HajjPackage.find({ isPublished: true }).sort({ isFeatured: -1, displayOrder: 1 }).limit(4).lean(),
       UmrahPackage.find({ isPublished: true }).sort({ isFeatured: -1, displayOrder: 1 }).limit(4).lean(),
       TourPackage.find({ isPublished: true }).sort({ isFeatured: -1, displayOrder: 1 }).limit(6).lean(),
@@ -112,6 +208,7 @@ export async function getHomepageData() {
   return serializeDoc({
     sections,
     banners,
+    heroServices,
     services,
     hajjPackages,
     umrahPackages,

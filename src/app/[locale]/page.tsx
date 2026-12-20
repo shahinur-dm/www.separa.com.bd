@@ -27,9 +27,10 @@ export default async function HomePage({
 
   return (
     <div>
-      {/* SECTION 01: HERO SLIDER WITH FLOATING SERVICE SEARCH */}
+      {/* SECTION 01: HERO SLIDER WITH UPPER 6-SERVICE GRID & FLOATING SEARCH */}
       <HeroSlider
         banners={home.banners || []}
+        heroServices={home.heroServices || []}
         locale={appLocale}
         whatsappNumber={whatsappNumber}
         catalog={catalog}

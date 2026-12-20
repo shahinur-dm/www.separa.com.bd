@@ -157,13 +157,19 @@ const JobApplicationSchema = new Schema<IJobApplication>(
 
 export interface IVerificationLink extends Document {
   category: "visa" | "document";
+  serviceType?: string;
   countrySlug: string;
   countryName: { en: string; bn: string };
   flagEmoji: string;
+  visaCategory?: { en: string; bn: string };
   serviceName: { en: string; bn: string };
   portalUrl: string;
+  sourceReference?: string;
   requiredInfo: { en: string; bn: string };
+  passportRequirements?: { en: string; bn: string };
+  requiredDocuments?: { en: string[]; bn: string[] };
   instructions: { en: string; bn: string };
+  instructionSteps?: { en: string[]; bn: string[] };
   description: { en: string; bn: string };
   lastVerifiedDate?: Date | null;
   isActive: boolean;
@@ -173,13 +179,19 @@ export interface IVerificationLink extends Document {
 const VerificationLinkSchema = new Schema<IVerificationLink>(
   {
     category: { type: String, enum: ["visa", "document"], required: true, index: true },
+    serviceType: { type: String, default: "visa-check", index: true },
     countrySlug: { type: String, default: "global", index: true },
     countryName: { type: LocalizedTextSchema, default: () => ({}) },
     flagEmoji: { type: String, default: "🌐" },
+    visaCategory: { type: LocalizedTextSchema, default: () => ({}) },
     serviceName: { type: LocalizedTextSchema, required: true },
     portalUrl: { type: String, required: true },
+    sourceReference: { type: String, default: "" },
     requiredInfo: { type: LocalizedTextSchema, default: () => ({}) },
+    passportRequirements: { type: LocalizedTextSchema, default: () => ({}) },
+    requiredDocuments: { type: LocalizedListSchema, default: () => ({}) },
     instructions: { type: LocalizedTextSchema, default: () => ({}) },
+    instructionSteps: { type: LocalizedListSchema, default: () => ({}) },
     description: { type: LocalizedTextSchema, default: () => ({}) },
     lastVerifiedDate: { type: Date, default: () => new Date() },
     isActive: { type: Boolean, default: true, index: true },

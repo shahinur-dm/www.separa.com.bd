@@ -23,6 +23,7 @@ import { DEFAULT_ROLES, hasPermission } from "../src/lib/auth/permissions";
 import { connectDB, disconnectDB } from "../src/lib/db";
 import { seedInitialDatabase } from "../src/lib/seed-data";
 import {
+  Navigation,
   Service,
   TeamMember,
   Accreditation,
@@ -39,7 +40,7 @@ import {
   MediaAsset,
   PageConfig,
 } from "../src/models";
-import { getPageConfig, getSearchCatalogData } from "../src/lib/public-data";
+import { ensureConnectedAndSeeded, getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "../src/lib/public-data";
 import sharp from "sharp";
 
 async function runTests() {
@@ -145,16 +146,25 @@ async function runTests() {
   process.env.PRIVATE_STORAGE_DIR = "./storage/test-private";
   await connectDB();
 
-  await test("Idempotent database seed & blueprint counts", async () => {
+  await test("Idempotent database seed, hero services & footer quick links counts", async () => {
     await seedInitialDatabase();
     const secondRun = await seedInitialDatabase();
     assert.equal(secondRun.seeded, false);
-    assert.equal(await Service.countDocuments(), 8);
+    await ensureConnectedAndSeeded();
+    assert.equal(await Service.countDocuments({ placement: { $ne: "hero-shortcut" } }), 8);
+    assert.equal(await Service.countDocuments({ placement: "hero-shortcut" }), 6);
+    assert.equal(await Navigation.countDocuments({ location: "footer-quick-link" }), 12);
     assert.equal(await TeamMember.countDocuments(), 12);
     assert.equal(await Accreditation.countDocuments(), 5);
-    assert.equal(await VerificationLink.countDocuments(), 9);
+    assert.ok((await VerificationLink.countDocuments()) >= 9);
     assert.ok((await UmrahPackage.countDocuments()) >= 3);
     assert.ok((await MediaAsset.countDocuments()) >= 2);
+    const shell = await getSiteShellData();
+    assert.ok(shell.settings?.shukranLogoUrl);
+    assert.ok(shell.settings?.separaLogoUrl);
+    assert.equal(shell.footerQuickLinks.length, 12);
+    const home = await getHomepageData();
+    assert.equal(home.heroServices.length, 6);
   });
 
   await test("Umrah package + Booking + Admin status update persistence", async () => {

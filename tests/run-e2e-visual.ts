@@ -187,28 +187,88 @@ async function main() {
     assert.equal(await page.getByText("VISA CHECK").first().isVisible(), true);
     assert.equal(await page.getByText("ATAB", { exact: true }).first().isVisible(), true);
 
-    // 2. Verify all 6 floating service shortcuts navigate & highlight active URL
+    // Verify horizontal Shukran + SEPARA logos on desktop header & footer
+    const desktopLogos = await page.getByTestId("header-brand-logos").evaluate((el) => {
+      const imgs = Array.from(el.querySelectorAll("img"));
+      if (imgs.length < 2) return null;
+      const r1 = imgs[0]!.getBoundingClientRect();
+      const r2 = imgs[1]!.getBoundingClientRect();
+      return {
+        sideBySide: r1.right <= r2.left && Math.abs(r1.top - r2.top) < 16,
+        h1: Math.round(r1.height),
+        h2: Math.round(r2.height),
+      };
+    });
+    assert.ok(desktopLogos?.sideBySide, "Desktop Shukran and SEPARA logos must be side by side horizontally");
+    assert.ok(desktopLogos.h1 >= 44 && desktopLogos.h2 >= 44, "Desktop logos must be clearly sized (~48-64px)");
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "e2e-header-desktop.png"),
+      clip: { x: 0, y: 0, width: 1440, height: 130 },
+    });
+
+    // Verify all 6 hero service cards rendered in 1 horizontal row on desktop above hero H1
+    const heroGridBox = await page.getByTestId("hero-service-grid").evaluate((el) => {
+      const cards = Array.from(el.querySelectorAll("a"));
+      const h1 = document.querySelector("h1");
+      if (cards.length !== 6 || !h1) return null;
+      const tops = cards.map((c) => Math.round(c.getBoundingClientRect().top));
+      const sameRow = Math.max(...tops) - Math.min(...tops) < 8;
+      const gridRect = el.getBoundingClientRect();
+      const h1Rect = h1.getBoundingClientRect();
+      return { count: cards.length, sameRow, aboveH1: gridRect.bottom <= h1Rect.top + 8 };
+    });
+    assert.ok(heroGridBox && heroGridBox.count === 6 && heroGridBox.sameRow && heroGridBox.aboveH1, "Desktop 6-service hero grid must appear in one row above H1");
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "e2e-hero-service-desktop.png"),
+      clip: { x: 0, y: 110, width: 1440, height: 420 },
+    });
+
+    // Verify Footer Quick Links (12 shortcuts) + Footer Horizontal Logos on desktop
+    const quickLinksGrid = page.getByTestId("footer-quick-links");
+    await quickLinksGrid.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const quickLinkCount = await quickLinksGrid.locator("a, button").count();
+    assert.ok(quickLinkCount >= 12, `Footer Quick Links must render all 12+ items (found ${quickLinkCount})`);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-footer-quicklinks-desktop.png") });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+
+    // 2. Verify all 6 upper hero service shortcuts navigate directly (NOT scroll homepage) in EN & BN + Back works
     const serviceTargets = [
-      { label: "Umrah", expectedPath: "/en/umrah" },
-      { label: "Visa & Jobs", expectedPath: "/en/visa" },
-      { label: "Air Ticket", expectedPath: "/en/air-tickets" },
-      { label: "Tour Package", expectedPath: "/en/tours" },
-      { label: "Medical", expectedPath: "/en/medical-support" },
-      { label: "Hajj", expectedPath: "/en/hajj" },
+      { key: "hajj", expectedPath: "/hajj", enHeading: /Hajj/i, bnHeading: /হজ/i },
+      { key: "umrah", expectedPath: "/umrah", enHeading: /Umrah/i, bnHeading: /ওমরাহ/i },
+      { key: "visa", expectedPath: "/visa", enHeading: /Overseas|Careers|Visa/i, bnHeading: /বিদেশে|চাকরি|ভিসা/i },
+      { key: "air-tickets", expectedPath: "/air-tickets", enHeading: /Air Ticket/i, bnHeading: /এয়ার টিকেট/i },
+      { key: "tours", expectedPath: "/tours", enHeading: /Tour/i, bnHeading: /ট্যুর|ভ্রমণ প্যাকেজ/i },
+      { key: "medical", expectedPath: "/medical-support", enHeading: /Medical|GAMCA/i, bnHeading: /মেডিকেল|গামকা/i },
     ];
-    for (const s of serviceTargets) {
-      const navLink = page
-        .locator('nav[aria-label="Service Quick Navigation"]')
-        .getByRole("link", { name: new RegExp(`^${s.label}$`, "i") });
-      await navLink.click();
-      await page.waitForURL(new RegExp(`${s.expectedPath}(?:\\?|#|$)`), { timeout: 8000 });
-      const activeAttr = await page
-        .locator('nav[aria-label="Service Quick Navigation"]')
-        .getByRole("link", { name: new RegExp(`^${s.label}$`, "i") })
-        .getAttribute("aria-current");
-      assert.equal(activeAttr, "page", `${s.expectedPath} must highlight active service tab`);
+    for (const loc of ["en", "bn"] as const) {
+      for (const s of serviceTargets) {
+        await page.goto(`${BASE_URL}/${loc}`, { waitUntil: "load" });
+        await page.waitForTimeout(250);
+        const startUrl = page.url();
+        await page.getByTestId(`hero-service-card-${s.key}`).click();
+        await page.waitForURL(new RegExp(`/${loc}${s.expectedPath}(?:\\?|#|$)`), { timeout: 8000 });
+        assert.notEqual(page.url(), startUrl);
+        const headingEl = page.getByRole("heading", { level: 1 });
+        await headingEl.waitFor({ state: "visible" });
+        const hText = await headingEl.innerText();
+        const re = loc === "en" ? s.enHeading : s.bnHeading;
+        assert.match(hText, re, `Destination H1 should match ${s.key} (${loc})`);
+        const scrollTopY = await page.evaluate(() => window.scrollY);
+        assert.ok(scrollTopY <= 12, `Destination page ${page.url()} should start at top (scrollY=${scrollTopY})`);
+        await page.goBack();
+        await page.waitForURL(new RegExp(`/${loc}$`), { timeout: 8000 });
+      }
     }
-    console.log("PASS: All 6 service shortcuts navigate directly & highlight active URL tab");
+    // Also verify landing page ServiceNavStrip highlights active URL
+    await page.goto(`${BASE_URL}/en/umrah`, { waitUntil: "load" });
+    const umrahActive = await page
+      .locator('nav[aria-label="Service Quick Navigation"]')
+      .getByRole("link", { name: /^Umrah$/i })
+      .getAttribute("aria-current");
+    assert.equal(umrahActive, "page", "/en/umrah must highlight Umrah in ServiceNavStrip");
+    console.log("PASS: All 6 service cards navigate directly to dedicated pages at top (EN & BN + Browser Back)");
 
     // 3. Verify Context-Aware Search + Screenshots for All 6 Service Pages
     // Hajj
@@ -296,6 +356,12 @@ async function main() {
     await page.waitForURL(/\/admin$/, { timeout: 10000 });
     await page.getByText("Administrative Dashboard").waitFor({ state: "visible" });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-desktop.png") });
+
+    // Admin Website Settings (Horizontal Logos Preview)
+    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: "load" });
+    await page.getByText("Horizontal Brand Logos").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-settings-logos.png") });
 
     // Admin Hero Slider & Media Library Screenshots
     await page.goto(`${BASE_URL}/admin/banners`, { waitUntil: "load" });
@@ -395,8 +461,21 @@ async function main() {
     await page.getByText(/HREG-/).waitFor({ state: "visible", timeout: 8000 });
 
     await page.goto(`${BASE_URL}/en/visa/verification`);
+    await page.getByTestId("verify-country-maldives").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-visa-country-selection.png") });
+    await page.getByTestId("verify-country-maldives").click();
+    await page.getByTestId("verify-service-visa-check").click();
+    await page.getByTestId("verify-requirements-view").waitFor({ state: "visible" });
+    await page.getByText(/xpat\.egov\.mv/i).first().waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-maldives-requirements.png") });
+    await page.getByTestId("verify-proceed-step4").click();
+    const portalHref = await page.getByTestId("verify-open-official-portal").getAttribute("href");
+    assert.ok(portalHref && portalHref.includes("xpat.egov.mv"), "Maldives Verify Now must link to official xpat.egov.mv portal");
     await page.getByText("Saudi MOFA", { exact: false }).first().waitFor({ state: "visible" });
     await page.getByText("GAMCA Medical", { exact: false }).first().waitFor({ state: "visible" });
+    console.log("PASS: 4-step Country-Wise Verification Hub & Maldives selection verified");
 
     await page.goto(`${BASE_URL}/en/visa/corporate-clients`);
     await page.fill('input[placeholder*="Maldives Island Resort"]', "Blue Ocean Resort MV");
@@ -446,7 +525,54 @@ async function main() {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     assert.equal(mobileOverflow, false, "Mobile 375px must have zero horizontal overflow");
+
+    // Verify single-row top contact bar + horizontal side-by-side logos + 3x2 hero grid on 375px mobile
+    const mobileHeaderMetrics = await mPage.evaluate(() => {
+      const topBar = document.querySelector('[data-testid="top-contact-bar"]');
+      const phone = document.querySelector('[data-testid="header-phone-link"]');
+      const wa = document.querySelector('[data-testid="header-whatsapp-link"]');
+      const lang = document.querySelector('[data-testid="language-switcher"]');
+      const logos = Array.from(document.querySelectorAll('[data-testid="header-brand-logos"] img'));
+      const gridCards = Array.from(document.querySelectorAll('[data-testid="hero-service-grid"] a'));
+      if (!topBar || !phone || !wa || !lang || logos.length < 2 || gridCards.length !== 6) return null;
+
+      const pR = phone.getBoundingClientRect();
+      const wR = wa.getBoundingClientRect();
+      const lR = lang.getBoundingClientRect();
+      const logo1 = logos[0]!.getBoundingClientRect();
+      const logo2 = logos[1]!.getBoundingClientRect();
+      const row1Tops = gridCards.slice(0, 3).map((c) => Math.round(c.getBoundingClientRect().top));
+      const row2Tops = gridCards.slice(3, 6).map((c) => Math.round(c.getBoundingClientRect().top));
+
+      return {
+        singleRowBar: Math.abs(pR.top - wR.top) < 10 && Math.abs(wR.top - lR.top) < 10,
+        logosSideBySide: logo1.right <= logo2.left && Math.abs(logo1.top - logo2.top) < 14,
+        grid3x2:
+          Math.max(...row1Tops) - Math.min(...row1Tops) < 8 &&
+          Math.max(...row2Tops) - Math.min(...row2Tops) < 8 &&
+          row2Tops[0]! > row1Tops[0]! + 50,
+      };
+    });
+    assert.ok(mobileHeaderMetrics?.singleRowBar, "Mobile top contact bar must render phone, WhatsApp, and language on one row");
+    assert.ok(mobileHeaderMetrics?.logosSideBySide, "Mobile Shukran and SEPARA logos must remain horizontal side by side");
+    assert.ok(mobileHeaderMetrics?.grid3x2, "Mobile Hero Service Grid must render 3 columns x 2 rows");
+
+    // Verify Umrah service card navigation on mobile opens /en/umrah at top
+    await mPage.getByTestId("hero-service-card-umrah").click();
+    await mPage.waitForURL(/\/en\/umrah$/, { timeout: 8000 });
+    await mPage.getByRole("heading", { level: 1, name: /Umrah/i }).waitFor({ state: "visible" });
+    await mPage.goto(`${BASE_URL}/en`, { waitUntil: "load" });
+    await mPage.waitForTimeout(950);
+
     await mPage.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-home-mobile.png"), fullPage: false });
+    await mPage.screenshot({
+      path: path.join(SCREENSHOT_DIR, "e2e-header-mobile.png"),
+      clip: { x: 0, y: 0, width: 375, height: 110 },
+    });
+    await mPage.getByTestId("footer-quick-links").scrollIntoViewIfNeeded();
+    await mPage.waitForTimeout(300);
+    await mPage.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-footer-quicklinks-mobile.png") });
+    await mPage.evaluate(() => window.scrollTo(0, 0));
 
     const mobileRoutes = [
       { url: "/en/hajj", file: "e2e-hajj-mobile.png" },
@@ -477,14 +603,27 @@ async function main() {
     await drawer.getByRole("link", { name: "Customize Package" }).waitFor({ state: "visible" });
     await drawer.getByRole("link", { name: "Hajj 2028 Packages" }).waitFor({ state: "hidden" });
 
-    // Check 320px narrow breakpoint
-    await mPage.setViewportSize({ width: 320, height: 568 });
-    await mPage.getByTestId("mobile-menu-toggle").click();
-    const overflow320 = await mPage.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    assert.equal(overflow320, false, "Mobile 320px must have zero horizontal overflow");
-    console.log("PASS: Mobile 375px & 320px zero horizontal overflow + accordion verified");
+    // Check 320px, 360px, 390px, 414px, 430px, 768px & 1024px responsive breakpoints (EN & BN)
+    for (const bp of [
+      { w: 320, h: 568 },
+      { w: 360, h: 740 },
+      { w: 390, h: 844 },
+      { w: 414, h: 896 },
+      { w: 430, h: 932 },
+      { w: 768, h: 1024 },
+      { w: 1024, h: 768 },
+    ]) {
+      for (const loc of ["en", "bn"] as const) {
+        await mPage.setViewportSize({ width: bp.w, height: bp.h });
+        await mPage.goto(`${BASE_URL}/${loc}`, { waitUntil: "load" });
+        await mPage.waitForTimeout(300);
+        const ov = await mPage.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+        );
+        assert.equal(ov, false, `${loc} at ${bp.w}px must have zero horizontal overflow`);
+      }
+    }
+    console.log("PASS: Mobile & Tablet breakpoints (320..1024px EN/BN) zero horizontal overflow + accordion verified");
 
     // Check SEO endpoints
     const robotsRes = await fetch(`${BASE_URL}/robots.txt`);

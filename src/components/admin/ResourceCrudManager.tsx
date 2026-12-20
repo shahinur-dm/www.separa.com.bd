@@ -95,7 +95,7 @@ export function ResourceCrudManager({ schema }: { schema: ModuleSchema }) {
     try {
       const params = new URLSearchParams({
         page: String(page),
-        limit: "20",
+        limit: "50",
       });
       if (search.trim()) params.set("q", search.trim());
       if (schema.defaultFilter) {
@@ -383,7 +383,7 @@ export function ResourceCrudManager({ schema }: { schema: ModuleSchema }) {
                             <span>Edit</span>
                           </Button>
                         )}
-                        {schema.canDelete && (
+                        {schema.canDelete && !Boolean(item.isMandatory) && (
                           <Button
                             size="sm"
                             variant="danger"
@@ -392,6 +392,14 @@ export function ResourceCrudManager({ schema }: { schema: ModuleSchema }) {
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
+                        )}
+                        {Boolean(item.isMandatory) && (
+                          <span
+                            title="Mandatory primary service cannot be deleted"
+                            className="inline-flex h-8 items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-[#64748B]"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                          </span>
                         )}
                       </div>
                     </td>
@@ -604,6 +612,28 @@ export function ResourceCrudManager({ schema }: { schema: ModuleSchema }) {
                         value={String(val || "")}
                         onChange={(e) =>
                           setEditingItem({ ...editingItem, [field.key]: e.target.value })
+                        }
+                      />
+                    </div>
+                  );
+                }
+
+                if (field.type === "date") {
+                  const dateStr = val ? String(val).slice(0, 10) : "";
+                  return (
+                    <div key={field.key}>
+                      <label className="mb-1 block text-xs font-bold text-[#062B5B]">
+                        {field.label} {field.required && "*"}
+                      </label>
+                      <Input
+                        type="date"
+                        required={field.required}
+                        value={dateStr}
+                        onChange={(e) =>
+                          setEditingItem({
+                            ...editingItem,
+                            [field.key]: e.target.value ? `${e.target.value}T00:00:00.000Z` : null,
+                          })
                         }
                       />
                     </div>

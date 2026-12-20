@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Phone,
@@ -13,6 +12,7 @@ import {
   MapPin,
   Globe,
 } from "lucide-react";
+import { BrandLogos } from "@/components/shared/BrandLogos";
 import { buildWhatsAppUrl, localizeField, type AppLocale, type LocalizedText } from "@/lib/utils";
 
 export interface NavItemDTO {
@@ -29,8 +29,13 @@ export interface NavItemDTO {
 interface SiteHeaderProps {
   locale: AppLocale;
   logoUrl: string;
+  shukranLogoUrl?: string;
+  shukranLogoAlt?: string;
+  separaLogoUrl?: string;
+  separaLogoAlt?: string;
   hotline: string;
   whatsappNumber: string;
+  whatsappLabel?: string;
   address: string;
   whatsappDefaultMsg: string;
   navItems: NavItemDTO[];
@@ -39,8 +44,13 @@ interface SiteHeaderProps {
 export function SiteHeader({
   locale,
   logoUrl,
+  shukranLogoUrl,
+  shukranLogoAlt,
+  separaLogoUrl,
+  separaLogoAlt,
   hotline,
   whatsappNumber,
+  whatsappLabel,
   address,
   whatsappDefaultMsg,
   navItems,
@@ -83,32 +93,40 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
-      {/* Top Utility Bar */}
+      {/* Top Utility Bar — single compact horizontal row on smartphones */}
       <div className="bg-[#062B5B] text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div
+          data-testid="top-contact-bar"
+          className="mx-auto flex max-w-7xl items-center justify-between gap-1.5 px-3 py-1.5 text-[11px] sm:gap-3 sm:px-4 sm:py-2 sm:text-xs"
+        >
+          <div className="flex min-w-0 items-center gap-x-4">
             <a
               href={`tel:${hotline.replace(/[^\d+]/g, "")}`}
-              className="inline-flex items-center gap-1.5 font-medium text-blue-100 hover:text-white"
+              data-testid="header-phone-link"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold text-blue-50 hover:text-white"
             >
-              <Phone className="h-3.5 w-3.5 text-blue-300" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-blue-300" />
               <span>{hotline}</span>
             </a>
             <span className="hidden items-center gap-1.5 text-blue-200 md:inline-flex">
-              <MapPin className="h-3.5 w-3.5 text-blue-300" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-blue-300" />
               <span className="line-clamp-1">{address}</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <a
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-3 py-1 font-semibold text-white transition-colors hover:bg-[#166534]"
+              aria-label={whatsappLabel || (locale === "bn" ? "হোয়াটসঅ্যাপ" : "WhatsApp")}
+              data-testid="header-whatsapp-link"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#15803D] px-2 py-1 font-semibold text-white transition-colors hover:bg-[#166534] sm:gap-1.5 sm:px-3"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>{locale === "bn" ? "হোয়াটসঅ্যাপ" : "WhatsApp"}</span>
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden min-[360px]:inline">
+                {whatsappLabel || (locale === "bn" ? "হোয়াটসঅ্যাপ" : "WhatsApp")}
+              </span>
             </a>
 
             {/* Language Switcher EN / বাংলা */}
@@ -116,9 +134,9 @@ export function SiteHeader({
               href={switchedPath}
               hrefLang={targetLocale}
               data-testid="language-switcher"
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/40 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-blue-400/40 bg-white/10 px-2 py-1 font-semibold text-white transition-colors hover:bg-white/20 sm:gap-1.5 sm:px-3"
             >
-              <Globe className="h-3.5 w-3.5" />
+              <Globe className="h-3.5 w-3.5 shrink-0" />
               <span>{locale === "en" ? "EN | বাংলা" : "বাংলা | EN"}</span>
             </Link>
           </div>
@@ -126,17 +144,20 @@ export function SiteHeader({
       </div>
 
       {/* Main Sticky Navigation */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5">
-        <Link href={`/${locale}`} className="flex shrink-0 items-center gap-3 focus-visible:outline-none">
-          <Image
-            src={logoUrl || "/images/brand/shukran-separa-logo.png"}
-            alt="Shukran Air International & SEPARA Overseas"
-            width={239}
-            height={111}
-            priority
-            unoptimized={logoUrl.startsWith("blob:") || logoUrl.startsWith("data:")}
-            className="h-12 w-auto max-w-[170px] object-contain sm:h-14"
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5">
+        <Link
+          href={`/${locale}`}
+          data-testid="header-brand-logos"
+          className="flex shrink-0 items-center focus-visible:outline-none"
+        >
+          <BrandLogos
+            variant="header"
+            shukranLogoUrl={shukranLogoUrl || "/images/brand/shukran-logo.png"}
+            shukranLogoAlt={shukranLogoAlt || "Shukran Air International"}
+            separaLogoUrl={separaLogoUrl || "/images/brand/separa-logo.png"}
+            separaLogoAlt={separaLogoAlt || "SEPARA Overseas (RL-2445)"}
           />
+          <span className="sr-only">{logoUrl ? "Shukran Air International & SEPARA Overseas" : ""}</span>
         </Link>
 
         {/* Desktop Nav */}

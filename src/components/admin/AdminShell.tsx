@@ -2,8 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { BrandLogos } from "@/components/shared/BrandLogos";
 import {
   Menu,
   X,
@@ -77,17 +77,11 @@ export function AdminShell({
       >
         <div className="flex items-center justify-between border-b border-blue-400/20 px-4 py-3.5">
           {!collapsed && (
-            <Link href="/admin" className="flex items-center gap-2.5">
-              <div className="rounded-lg bg-white px-2 py-1">
-                <Image
-                  src="/images/brand/shukran-separa-logo.png"
-                  alt="Logo"
-                  width={239}
-                  height={111}
-                  className="h-7 w-auto object-contain"
-                />
+            <Link href="/admin" className="flex min-w-0 items-center gap-2">
+              <div className="shrink-0 rounded-lg bg-white px-2 py-1">
+                <BrandLogos variant="sidebar" />
               </div>
-              <span className="text-xs font-extrabold tracking-wide text-blue-100">ADMIN CMS</span>
+              <span className="truncate text-[10px] font-extrabold tracking-wide text-blue-100">ADMIN</span>
             </Link>
           )}
           <button

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   MapPin,
   Phone,
@@ -16,11 +15,16 @@ import {
   Check,
   Map,
 } from "lucide-react";
+import { BrandLogos } from "@/components/shared/BrandLogos";
 import { buildWhatsAppUrl, type AppLocale } from "@/lib/utils";
 
 interface SiteFooterProps {
   locale: AppLocale;
   logoUrl: string;
+  shukranLogoUrl?: string;
+  shukranLogoAlt?: string;
+  separaLogoUrl?: string;
+  separaLogoAlt?: string;
   companyName: string;
   address: string;
   hotline: string;
@@ -38,6 +42,10 @@ interface SiteFooterProps {
 export function SiteFooter({
   locale,
   logoUrl,
+  shukranLogoUrl,
+  shukranLogoAlt,
+  separaLogoUrl,
+  separaLogoAlt,
   companyName,
   address,
   hotline,
@@ -75,15 +83,15 @@ export function SiteFooter({
         <div className="grid gap-10 lg:grid-cols-3">
           {/* COLUMN 1 — OFFICE & CONTACT */}
           <div className="space-y-4">
-            <div className="inline-flex rounded-2xl bg-white p-3 shadow-sm">
-              <Image
-                src={logoUrl || "/images/brand/shukran-separa-logo.png"}
-                alt={companyName}
-                width={239}
-                height={111}
-                unoptimized={logoUrl.startsWith("blob:") || logoUrl.startsWith("data:")}
-                className="h-12 w-auto object-contain"
+            <div className="inline-flex rounded-2xl bg-white px-4 py-3 shadow-sm" data-testid="footer-brand-logos">
+              <BrandLogos
+                variant="footer"
+                shukranLogoUrl={shukranLogoUrl || "/images/brand/shukran-logo.png"}
+                shukranLogoAlt={shukranLogoAlt || "Shukran Air International"}
+                separaLogoUrl={separaLogoUrl || "/images/brand/separa-logo.png"}
+                separaLogoAlt={separaLogoAlt || "SEPARA Overseas (RL-2445)"}
               />
+              <span className="sr-only">{logoUrl ? companyName : ""}</span>
             </div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-blue-200">
               {locale === "bn" ? "অফিস ও যোগাযোগ" : "Office & Contact"}

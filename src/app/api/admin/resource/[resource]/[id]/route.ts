@@ -54,6 +54,26 @@ export async function PATCH(
 
   try {
     await connectDB();
+    if (resource === "services") {
+      const existing = (await cfg.model.findById(id).lean()) as {
+        isMandatory?: boolean;
+        placement?: string;
+      } | null;
+      if (existing?.isMandatory) {
+        if ("isPublished" in clean && clean.isPublished === false) {
+          return NextResponse.json(
+            { error: "The 6 primary hero services cannot be unpublished." },
+            { status: 400 }
+          );
+        }
+        if ("href" in clean && (!clean.href || typeof clean.href !== "string" || !clean.href.trim().startsWith("/"))) {
+          return NextResponse.json(
+            { error: "Mandatory primary services must point to a valid internal route starting with '/'." },
+            { status: 400 }
+          );
+        }
+      }
+    }
     const updated = await cfg.model.findByIdAndUpdate(id, { $set: clean }, { new: true, runValidators: true });
     if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
 
@@ -86,6 +106,15 @@ export async function DELETE(
   if (!auth.ok) return auth.response;
 
   await connectDB();
+  if (resource === "services") {
+    const existing = (await cfg.model.findById(id).lean()) as { isMandatory?: boolean } | null;
+    if (existing?.isMandatory) {
+      return NextResponse.json(
+        { error: "Mandatory primary services cannot be deleted. You may edit their titles, icons, or order." },
+        { status: 400 }
+      );
+    }
+  }
   const deleted = await cfg.model.findByIdAndDelete(id);
   if (!deleted) return NextResponse.json({ error: "Record not found" }, { status: 404 });
 

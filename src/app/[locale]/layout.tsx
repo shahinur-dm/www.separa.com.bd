@@ -8,6 +8,7 @@ import { buildLocalizedMetadata, buildTravelAgencyJsonLd } from "@/lib/seo";
 import { localizeField, type AppLocale } from "@/lib/utils";
 import { IntroLoader } from "@/components/layout/IntroLoader";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { FooterQuickLinks } from "@/components/layout/FooterQuickLinks";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { FloatingWhatsApp } from "@/components/layout/FloatingWhatsApp";
 
@@ -59,6 +60,20 @@ export default async function LocaleLayout({
   const [messages, shell] = await Promise.all([getMessages(), getSiteShellData()]);
   const settings = shell.settings;
   const navigation = shell.navigation || [];
+  const footerQuickLinks = shell.footerQuickLinks || [];
+
+  const shukranLogoUrl = settings?.shukranLogoUrl || "/images/brand/shukran-logo.png";
+  const shukranLogoAlt = localizeField(
+    settings?.shukranLogoAlt,
+    appLocale,
+    appLocale === "bn" ? "শুকরান এয়ার ইন্টারন্যাশনাল" : "Shukran Air International"
+  );
+  const separaLogoUrl = settings?.separaLogoUrl || "/images/brand/separa-logo.png";
+  const separaLogoAlt = localizeField(
+    settings?.separaLogoAlt,
+    appLocale,
+    appLocale === "bn" ? "সিপারা ওভারসিজ (RL-2445)" : "SEPARA Overseas (RL-2445)"
+  );
 
   const companyName = localizeField(
     settings?.companyName,
@@ -99,8 +114,17 @@ export default async function LocaleLayout({
         <SiteHeader
           locale={appLocale}
           logoUrl={settings?.logoUrl || "/images/brand/shukran-separa-logo.png"}
+          shukranLogoUrl={shukranLogoUrl}
+          shukranLogoAlt={shukranLogoAlt}
+          separaLogoUrl={separaLogoUrl}
+          separaLogoAlt={separaLogoAlt}
           hotline={settings?.hotline || "+880 1805-051199"}
           whatsappNumber={settings?.whatsappNumber || "+8801805051199"}
+          whatsappLabel={localizeField(
+            settings?.whatsappButtonLabel,
+            appLocale,
+            appLocale === "bn" ? "হোয়াটসঅ্যাপ" : "WhatsApp"
+          )}
           address={address}
           whatsappDefaultMsg={whatsappDefaultMsg}
           navItems={navigation}
@@ -108,9 +132,19 @@ export default async function LocaleLayout({
 
         <main className="min-h-[70vh]">{children}</main>
 
+        <FooterQuickLinks
+          locale={appLocale}
+          links={footerQuickLinks}
+          whatsappNumber={settings?.whatsappNumber || "+8801805051199"}
+        />
+
         <SiteFooter
           locale={appLocale}
           logoUrl={settings?.logoUrl || "/images/brand/shukran-separa-logo.png"}
+          shukranLogoUrl={shukranLogoUrl}
+          shukranLogoAlt={shukranLogoAlt}
+          separaLogoUrl={separaLogoUrl}
+          separaLogoAlt={separaLogoAlt}
           companyName={companyName}
           address={address}
           hotline={settings?.hotline || "+880 1805-051199"}

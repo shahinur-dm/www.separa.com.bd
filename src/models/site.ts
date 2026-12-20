@@ -6,6 +6,10 @@ export interface IWebsiteSettings extends Document {
   companyName: { en: string; bn: string };
   tagline: { en: string; bn: string };
   logoUrl: string;
+  shukranLogoUrl: string;
+  shukranLogoAlt: { en: string; bn: string };
+  separaLogoUrl: string;
+  separaLogoAlt: { en: string; bn: string };
   introLoaderEnabled: boolean;
   introLoaderMaxMs: number;
   defaultHajjYear: string;
@@ -20,6 +24,7 @@ export interface IWebsiteSettings extends Document {
   facebookUrl: string;
   youtubeUrl: string;
   whatsappDefaultMessage: { en: string; bn: string };
+  whatsappButtonLabel: { en: string; bn: string };
   footerDisclaimer: { en: string; bn: string };
   copyrightText: { en: string; bn: string };
   whatsappClicksCount: number;
@@ -31,6 +36,16 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
     companyName: { type: LocalizedTextSchema, default: () => ({}) },
     tagline: { type: LocalizedTextSchema, default: () => ({}) },
     logoUrl: { type: String, default: "/images/brand/shukran-separa-logo.png" },
+    shukranLogoUrl: { type: String, default: "/images/brand/shukran-logo.png" },
+    shukranLogoAlt: {
+      type: LocalizedTextSchema,
+      default: () => ({ en: "Shukran Air International", bn: "শুকরান এয়ার ইন্টারন্যাশনাল" }),
+    },
+    separaLogoUrl: { type: String, default: "/images/brand/separa-logo.png" },
+    separaLogoAlt: {
+      type: LocalizedTextSchema,
+      default: () => ({ en: "SEPARA Overseas (RL-2445)", bn: "সিপারা ওভারসিজ (RL-2445)" }),
+    },
     introLoaderEnabled: { type: Boolean, default: true },
     introLoaderMaxMs: { type: Number, default: 650 },
     defaultHajjYear: { type: String, default: "2028" },
@@ -45,6 +60,10 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
     facebookUrl: { type: String, default: "" },
     youtubeUrl: { type: String, default: "" },
     whatsappDefaultMessage: { type: LocalizedTextSchema, default: () => ({}) },
+    whatsappButtonLabel: {
+      type: LocalizedTextSchema,
+      default: () => ({ en: "WhatsApp", bn: "হোয়াটসঅ্যাপ" }),
+    },
     footerDisclaimer: { type: LocalizedTextSchema, default: () => ({}) },
     copyrightText: { type: LocalizedTextSchema, default: () => ({}) },
     whatsappClicksCount: { type: Number, default: 0 },
@@ -55,7 +74,13 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
 export interface INavigationItem {
   label: { en: string; bn: string };
   href: string;
-  location: "header" | "footer";
+  location: "header" | "footer" | "footer-quick-link";
+  iconName?: string;
+  linkType?: "internal" | "external" | "unavailable";
+  openInNewTab?: boolean;
+  lastVerifiedDate?: Date | null;
+  sourceReference?: string;
+  availabilityNote?: { en: string; bn: string };
   displayOrder: number;
   isActive: boolean;
   children: Array<{
@@ -70,7 +95,22 @@ const NavigationSchema = new Schema<INavigationItem & Document>(
   {
     label: { type: LocalizedTextSchema, required: true },
     href: { type: String, required: true },
-    location: { type: String, enum: ["header", "footer"], default: "header", index: true },
+    location: {
+      type: String,
+      enum: ["header", "footer", "footer-quick-link"],
+      default: "header",
+      index: true,
+    },
+    iconName: { type: String, default: "ShieldCheck" },
+    linkType: {
+      type: String,
+      enum: ["internal", "external", "unavailable"],
+      default: "internal",
+    },
+    openInNewTab: { type: Boolean, default: false },
+    lastVerifiedDate: { type: Date, default: null },
+    sourceReference: { type: String, default: "" },
+    availabilityNote: { type: LocalizedTextSchema, default: () => ({}) },
     displayOrder: { type: Number, default: 0, index: true },
     isActive: { type: Boolean, default: true },
     children: {
@@ -164,6 +204,9 @@ const BannerSchema = new Schema<IBanner>(
 
 export interface IService extends Document {
   slug: string;
+  placement: "quick-grid" | "hero-shortcut";
+  serviceKey?: string;
+  isMandatory?: boolean;
   gridPosition: number;
   gridRow: 1 | 2 | 3 | 4;
   title: { en: string; bn: string };
@@ -179,6 +222,14 @@ export interface IService extends Document {
 const ServiceSchema = new Schema<IService>(
   {
     slug: { type: String, required: true, unique: true },
+    placement: {
+      type: String,
+      enum: ["quick-grid", "hero-shortcut"],
+      default: "quick-grid",
+      index: true,
+    },
+    serviceKey: { type: String, default: "" },
+    isMandatory: { type: Boolean, default: false },
     gridPosition: { type: Number, default: 1 },
     gridRow: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     title: { type: LocalizedTextSchema, required: true },

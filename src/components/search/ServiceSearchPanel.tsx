@@ -185,6 +185,7 @@ export function ServiceNavStrip({
             <Link
               key={tab.key}
               href={href}
+              scroll={true}
               aria-current={isActive ? "page" : undefined}
               onClick={() => onUserInteract?.()}
               className={`relative flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-bold transition-colors sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-sm ${

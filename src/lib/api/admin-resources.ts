@@ -139,9 +139,9 @@ export const ADMIN_RESOURCES: Record<string, ResourceConfig> = {
   verifications: {
     model: VerificationLink,
     label: "Verification Links",
-    searchFields: ["serviceName.en", "serviceName.bn", "countrySlug", "portalUrl"],
+    searchFields: ["serviceName.en", "serviceName.bn", "countrySlug", "portalUrl", "sourceReference"],
     defaultSort: { displayOrder: 1 },
-    revalidatePaths: ["/en/visa/verification", "/bn/visa/verification"],
+    revalidatePaths: ["/en/visa/verification", "/bn/visa/verification", "/en/visa", "/bn/visa"],
   },
   "help-desk": {
     model: HelpDesk,
@@ -262,8 +262,8 @@ export const ADMIN_RESOURCES: Record<string, ResourceConfig> = {
   navigation: {
     model: Navigation,
     label: "Menu & Footer Navigation",
-    searchFields: ["label.en", "label.bn", "href"],
-    defaultSort: { displayOrder: 1 },
+    searchFields: ["label.en", "label.bn", "href", "location"],
+    defaultSort: { location: 1, displayOrder: 1 },
     revalidatePaths: ["/en", "/bn"],
   },
   seo: {
@@ -287,6 +287,9 @@ export function triggerRevalidate(paths: string[]) {
   for (const p of paths) {
     try {
       revalidatePath(p);
+      if (p === "/en" || p === "/bn") {
+        revalidatePath(p, "layout");
+      }
     } catch {
       // Ignore during non-Next test runner execution
     }
