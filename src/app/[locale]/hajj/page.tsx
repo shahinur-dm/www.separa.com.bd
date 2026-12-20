@@ -167,6 +167,11 @@ export default async function HajjLandingPage({
                       <div className="absolute left-3 top-3 flex gap-2">
                         <Badge variant="navy">Hajj {pkg.hajjYear || hajjYear}</Badge>
                         {pkg.isDemo && <Badge variant="warning">Sample Rate</Badge>}
+                        {data.quotaAvailability && !data.quotaAvailability.isRegistrationOpen && (
+                          <Badge variant="warning">
+                            {appLocale === "bn" ? "কোটা পূর্ণ" : "Quota Full"}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 

@@ -509,6 +509,147 @@ async function main() {
     await page.locator("#results").getByText("172,500").waitFor({ state: "visible" });
     console.log("PASS: Full Admin <-> Public Umrah Booking & Price Sync E2E workflow verified");
 
+    // 4B. Admin ERP: Agents, Master Due List, Receive Payment & Money Receipt, Umrah Groups, Hajj Dossier & Colorful Dashboard
+    await page.goto(`${BASE_URL}/admin/finance/agents`, { waitUntil: "load" });
+    await page.getByRole("button", { name: /Add Agent/i }).click();
+    const agentForm = page.locator("form");
+    await agentForm.locator('input[placeholder*="Agent Full Name"]').fill("Al-Noor Travel Agency");
+    await agentForm.locator('input[placeholder*="Phone"]').fill("+8801711223344");
+    await agentForm.getByRole("button", { name: /Save Agent/i }).click();
+    await page.getByText("Al-Noor Travel Agency").waitFor({ state: "visible", timeout: 8000 });
+
+    // Create Agent Invoice & Critical 72h Ticket Invoice in Master Due List
+    await page.goto(`${BASE_URL}/admin/finance/due-list`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Create Invoice/i }).click();
+    let invForm = page.locator("form");
+    await invForm.locator("select").nth(0).selectOption("Visa Processing");
+    await invForm.locator("select").nth(1).selectOption("Agent");
+    const agentOptVal = await invForm.locator("select").nth(2).locator("option", { hasText: "Al-Noor Travel Agency" }).getAttribute("value");
+    if (agentOptVal) await invForm.locator("select").nth(2).selectOption(agentOptVal);
+    await invForm.locator('input[type="number"]').fill("150000");
+    await invForm.getByRole("button", { name: /^Create Invoice$/i }).click();
+    await page.getByText(/1,50,000|150,000/).first().waitFor({ state: "visible", timeout: 8000 });
+
+    // Second critical 72h Ticket invoice
+    await page.getByRole("button", { name: /Create Invoice/i }).click();
+    invForm = page.locator("form");
+    await invForm.locator("select").nth(0).selectOption("Ticket");
+    await invForm.locator('input').nth(0).fill("Kawsar Flight Urgent");
+    await invForm.locator('input').nth(1).fill("+8801799001122");
+    await invForm.locator('input[type="number"]').fill("60000");
+    const in48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString().slice(0, 10);
+    await invForm.locator('input[type="date"]').nth(1).fill(in48hIso);
+    await invForm.getByRole("button", { name: /^Create Invoice$/i }).click();
+    await page.getByText(/CRITICAL 72H FLIGHT ALERT/i).waitFor({ state: "visible", timeout: 8000 });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-master-due-list.png") });
+
+    // Service-wise filter & screenshot
+    await page.getByTestId("service-card-visa-processing").click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-service-wise-due.png") });
+
+    // Group by Agent view & screenshot
+    await page.getByTestId("toggle-group-by-agent").click();
+    await page.getByText(/1 invoices|invoices •/i).first().waitFor({ state: "visible", timeout: 8000 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-group-by-agent.png") });
+    await page.getByTestId("toggle-group-by-agent").click();
+    await page.getByRole("button", { name: /Show All 7 Services/i }).click();
+    await page.waitForTimeout(300);
+
+    // Receive Partial Payment (100,000 out of 150,000 -> 50,000 due) & Money Receipt
+    const alNoorRow = page.locator("tr", { hasText: "Al-Noor Travel Agency" }).first();
+    await alNoorRow.getByRole("button", { name: /Pay/i }).click();
+    const payModal = page.locator('[role="dialog"][aria-label="Receive Payment"]');
+    await payModal.waitFor({ state: "visible" });
+    await payModal.locator('input[type="number"]').fill("100000");
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-receive-payment-modal.png") });
+    await payModal.getByRole("button", { name: /Save & Print Receipt/i }).click();
+
+    const receiptDialog = page.locator('[role="dialog"][aria-label="Printable Money Receipt"]');
+    await receiptDialog.waitFor({ state: "visible", timeout: 8000 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-money-receipt.png") });
+    await receiptDialog.getByRole("button", { name: /Close receipt modal/i }).click();
+
+    // Umrah Groups & Seat Tracker + Group Details
+    await page.goto(`${BASE_URL}/admin/umrah-groups`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /\+ Create New Umrah Group/i }).click();
+    const grpForm = page.locator("form");
+    await grpForm.locator("input").nth(0).fill("December Umrah Batch E2E");
+    await grpForm.getByRole("button", { name: /^Create Umrah Group$/i }).click();
+    await page.getByText("December Umrah Batch E2E").waitFor({ state: "visible", timeout: 8000 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-umrah-groups-registry.png") });
+
+    await page.locator("tr", { hasText: "December Umrah Batch E2E" }).getByRole("link", { name: /Details/i }).click();
+    await page.getByTestId("btn-add-group-member").waitFor({ state: "visible" });
+    await page.getByTestId("btn-add-group-member").click();
+    const memForm = page.locator("form");
+    await memForm.locator("input").nth(0).fill("Tariqul Islam");
+    await memForm.locator("input").nth(1).fill("+8801711889900");
+    await memForm.locator("input").nth(2).fill("A04829104");
+    await memForm.locator('input[type="number"]').nth(1).fill("100000");
+    await memForm.getByRole("button", { name: /Confirm Member/i }).click();
+    await page.getByText("Tariqul Islam").waitFor({ state: "visible", timeout: 8000 });
+    assert.equal((await page.getByTestId("gauge-booked-seats").innerText()).trim(), "1");
+    assert.equal((await page.getByTestId("gauge-remaining-seats").innerText()).trim(), "39");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-umrah-group-details.png") });
+
+    // Hajj Registration Registry + Individual Dossier + Running Installment Ledger
+    await page.goto(`${BASE_URL}/admin/hajj-registrations`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /New Registration/i }).click();
+    const regForm = page.locator("form");
+    await regForm.locator("input").nth(0).fill("Al-Haj Shamsuddin E2E");
+    await regForm.locator("input").nth(1).fill("+8801711889922");
+    await regForm.locator("input").nth(2).fill("A02941829");
+    await regForm.getByRole("button", { name: /Create Registration/i }).click();
+    await page.getByText("Al-Haj Shamsuddin E2E").waitFor({ state: "visible", timeout: 8000 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-registry.png") });
+
+    await page.locator("tr", { hasText: "Al-Haj Shamsuddin E2E" }).getByRole("link", { name: /Dossier/i }).click();
+    await page.getByTestId("dossier-outstanding").waitFor({ state: "visible" });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-dossier.png") });
+
+    await page.fill('input[placeholder="e.g., 150000"]', "150000");
+    await page.getByRole("button", { name: /^Save Payment$/i }).click();
+    await page.getByText(/Installment MR-/).waitFor({ state: "visible", timeout: 8000 });
+    const paidText = await page.getByTestId("dossier-total-paid").innerText();
+    assert.ok(paidText.includes("1,50,000") || paidText.includes("150,000"));
+    await page.evaluate(() => window.scrollBy(0, 460));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-installment-ledger.png") });
+
+    // Updated Colorful Admin Dashboard & Charts
+    await page.goto(`${BASE_URL}/admin`, { waitUntil: "networkidle" });
+    await page.getByText("Total Billed").waitFor({ state: "visible" });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-dashboard-colorful.png") });
+    await page.evaluate(() => window.scrollBy(0, 520));
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-admin-financial-overview.png") });
+
+    // Responsive Admin Check across 375, 768, 1024, 1366, 1440, 1920
+    for (const vp of [
+      { w: 375, h: 812 },
+      { w: 768, h: 1024 },
+      { w: 1024, h: 768 },
+      { w: 1366, h: 768 },
+      { w: 1440, h: 900 },
+      { w: 1920, h: 1080 },
+    ]) {
+      await page.setViewportSize({ width: vp.w, height: vp.h });
+      await page.goto(`${BASE_URL}/admin`, { waitUntil: "load" });
+      await page.waitForTimeout(250);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      assert.equal(ov, false, `Admin dashboard at ${vp.w}px must not horizontally overflow`);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    console.log("PASS: Admin ERP (Master Due List, Receipts, Umrah Groups, Hajj Dossier, Charts & Responsive) verified");
+
     // 5. Custom Umrah 5-step Builder, Hajj Registration, Corporate Demand, Company, Contact
     await page.goto(`${BASE_URL}/en/umrah/customize`);
     for (let i = 0; i < 4; i++) {

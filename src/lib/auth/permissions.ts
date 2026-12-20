@@ -1,4 +1,26 @@
-import type { PermissionKey } from "@/models/auth";
+export const PERMISSION_KEYS = [
+  "view",
+  "create",
+  "edit",
+  "delete",
+  "publish",
+  "export",
+  "access_private_docs",
+  "manage_users",
+  "manage_settings",
+  "view_financial_dashboard",
+  "view_master_due_list",
+  "receive_payments",
+  "reverse_payments",
+  "export_financial_reports",
+  "view_passenger_documents",
+  "manage_umrah_groups",
+  "manage_hajj_registrations",
+  "manage_quota",
+  "view_activity_logs",
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
 export interface RoleDefinition {
   slug: string;
@@ -11,23 +33,13 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
   {
     slug: "super-admin",
     name: "Super Admin",
-    description: "Full unrestricted administrative control across all 38 modules and security settings.",
-    permissions: [
-      "view",
-      "create",
-      "edit",
-      "delete",
-      "publish",
-      "export",
-      "access_private_docs",
-      "manage_users",
-      "manage_settings",
-    ],
+    description: "Full unrestricted administrative control across all CMS, pilgrimage, group, and financial modules.",
+    permissions: [...PERMISSION_KEYS],
   },
   {
     slug: "admin",
     name: "Admin",
-    description: "Operational administrator with full content, booking, recruitment, and settings access.",
+    description: "Operational administrator with full content, booking, recruitment, pilgrimage, and financial access.",
     permissions: [
       "view",
       "create",
@@ -37,6 +49,16 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
       "export",
       "access_private_docs",
       "manage_settings",
+      "view_financial_dashboard",
+      "view_master_due_list",
+      "receive_payments",
+      "reverse_payments",
+      "export_financial_reports",
+      "view_passenger_documents",
+      "manage_umrah_groups",
+      "manage_hajj_registrations",
+      "manage_quota",
+      "view_activity_logs",
     ],
   },
   {
@@ -48,14 +70,35 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
   {
     slug: "booking-manager",
     name: "Booking Manager",
-    description: "Manages Hajj/Umrah/Tour bookings, custom quotes, registrations, and air ticket schedules.",
-    permissions: ["view", "create", "edit", "export", "access_private_docs"],
+    description: "Manages Hajj/Umrah/Tour bookings, Umrah groups, Hajj registrations, dues, and receipts.",
+    permissions: [
+      "view",
+      "create",
+      "edit",
+      "export",
+      "access_private_docs",
+      "view_financial_dashboard",
+      "view_master_due_list",
+      "receive_payments",
+      "export_financial_reports",
+      "view_passenger_documents",
+      "manage_umrah_groups",
+      "manage_hajj_registrations",
+    ],
   },
   {
     slug: "recruitment-manager",
     name: "Recruitment Manager",
     description: "Manages overseas jobs, countries, visa info, job applications, corporate clients, and employer demands.",
-    permissions: ["view", "create", "edit", "publish", "export", "access_private_docs"],
+    permissions: [
+      "view",
+      "create",
+      "edit",
+      "publish",
+      "export",
+      "access_private_docs",
+      "view_passenger_documents",
+    ],
   },
   {
     slug: "support-staff",
@@ -72,6 +115,7 @@ export interface AdminModuleDef {
   href: string;
   group:
     | "Overview"
+    | "Financial Management"
     | "Homepage & Navigation"
     | "Hajj & Umrah"
     | "Overseas & Verification"
@@ -89,7 +133,7 @@ export const ADMIN_MODULES: AdminModuleDef[] = [
   { id: "banners", number: 4, label: "Banner & Slider Management", href: "/admin/banners", group: "Homepage & Navigation", requiredPermission: "edit" },
   { id: "services", number: 5, label: "Service Management", href: "/admin/services", group: "Homepage & Navigation", requiredPermission: "edit" },
   { id: "hajj-packages", number: 6, label: "Hajj Package Management", href: "/admin/hajj-packages", group: "Hajj & Umrah", requiredPermission: "view" },
-  { id: "hajj-registrations", number: 7, label: "Hajj Registration Management", href: "/admin/hajj-registrations", group: "Hajj & Umrah", requiredPermission: "view" },
+  { id: "hajj-registrations", number: 7, label: "Hajj Registration Management", href: "/admin/hajj-registrations", group: "Hajj & Umrah", requiredPermission: "manage_hajj_registrations" },
   { id: "umrah-packages", number: 8, label: "Umrah Package Management", href: "/admin/umrah-packages", group: "Hajj & Umrah", requiredPermission: "view" },
   { id: "custom-requests", number: 9, label: "Custom Package Requests", href: "/admin/custom-requests", group: "Hajj & Umrah", requiredPermission: "view" },
   { id: "countries", number: 10, label: "Country Management", href: "/admin/countries", group: "Overseas & Verification", requiredPermission: "view" },
@@ -120,9 +164,23 @@ export const ADMIN_MODULES: AdminModuleDef[] = [
   { id: "seo", number: 35, label: "SEO Management", href: "/admin/seo", group: "System & Security", requiredPermission: "edit" },
   { id: "contact-settings", number: 36, label: "Contact & Social Settings", href: "/admin/contact-settings", group: "System & Security", requiredPermission: "manage_settings" },
   { id: "settings", number: 37, label: "Website Settings", href: "/admin/settings", group: "System & Security", requiredPermission: "manage_settings" },
-  { id: "activity-logs", number: 38, label: "Activity Logs", href: "/admin/activity-logs", group: "System & Security", requiredPermission: "view" },
+  { id: "activity-logs", number: 38, label: "Activity Logs", href: "/admin/activity-logs", group: "System & Security", requiredPermission: "view_activity_logs" },
+  // New Hajj, Umrah & Financial ERP Modules (preserving all 38 above)
+  { id: "hajj-dossier", number: 39, label: "Hajj Dossier & Installments", href: "/admin/hajj-registrations?view=dossier", group: "Hajj & Umrah", requiredPermission: "manage_hajj_registrations" },
+  { id: "umrah-groups", number: 40, label: "Umrah Groups & Seat Tracker", href: "/admin/umrah-groups", group: "Hajj & Umrah", requiredPermission: "manage_umrah_groups" },
+  { id: "due-list", number: 41, label: "Master Due List", href: "/admin/finance/due-list", group: "Financial Management", requiredPermission: "view_master_due_list" },
+  { id: "service-due", number: 42, label: "Service-wise Due", href: "/admin/finance/due-list?tab=service", group: "Financial Management", requiredPermission: "view_master_due_list" },
+  { id: "agent-due", number: 43, label: "Agent-wise Due", href: "/admin/finance/due-list?groupBy=agent", group: "Financial Management", requiredPermission: "view_master_due_list" },
+  { id: "passenger-due", number: 44, label: "Passenger-wise Due", href: "/admin/finance/due-list?partyType=Direct%20Passenger", group: "Financial Management", requiredPermission: "view_master_due_list" },
+  { id: "receive-payment", number: 45, label: "Receive Payment", href: "/admin/finance/due-list?action=receive-payment", group: "Financial Management", requiredPermission: "receive_payments" },
+  { id: "payment-history", number: 46, label: "Payment History & Receipts", href: "/admin/finance/payments", group: "Financial Management", requiredPermission: "view_financial_dashboard" },
+  { id: "agents", number: 47, label: "Agent Registry", href: "/admin/finance/agents", group: "Financial Management", requiredPermission: "view_master_due_list" },
 ];
 
 export function hasPermission(userPermissions: readonly string[], required: PermissionKey): boolean {
-  return userPermissions.includes(required);
+  if (userPermissions.includes(required)) return true;
+  // Backward-compatibility bridge for previously saved custom Role docs before granular permissions were introduced
+  if (required === "view_activity_logs" && userPermissions.includes("view")) return true;
+  if (required === "view_passenger_documents" && userPermissions.includes("access_private_docs")) return true;
+  return false;
 }

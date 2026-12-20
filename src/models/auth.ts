@@ -1,18 +1,7 @@
 import mongoose, { Schema, type Model, type Document } from "mongoose";
+import { PERMISSION_KEYS, type PermissionKey } from "@/lib/auth/permissions";
 
-export const PERMISSION_KEYS = [
-  "view",
-  "create",
-  "edit",
-  "delete",
-  "publish",
-  "export",
-  "access_private_docs",
-  "manage_users",
-  "manage_settings",
-] as const;
-
-export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+export { PERMISSION_KEYS, type PermissionKey };
 
 export interface IPermission extends Document {
   key: PermissionKey;

@@ -2,9 +2,9 @@ import crypto from "crypto";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { AdminUser, Role, Session, ActivityLog, type PermissionKey } from "@/models/auth";
+import { AdminUser, Role, Session, ActivityLog } from "@/models/auth";
 import { hashToken } from "@/lib/security/crypto";
-import { DEFAULT_ROLES, hasPermission } from "./permissions";
+import { DEFAULT_ROLES, hasPermission, PERMISSION_KEYS, type PermissionKey } from "./permissions";
 
 export const SESSION_COOKIE_NAME = "shukran_admin_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
@@ -82,7 +82,18 @@ export async function getAdminSession(): Promise<AuthenticatedAdmin | null> {
 
   const roleDoc = await Role.findOne({ slug: user.roleSlug }).lean();
   const fallbackRole = DEFAULT_ROLES.find((r) => r.slug === user.roleSlug);
-  const basePermissions = roleDoc?.permissions || fallbackRole?.permissions || [];
+  const basePermissions =
+    user.roleSlug === "super-admin"
+      ? [...PERMISSION_KEYS]
+      : Array.from(
+          new Set([
+            ...(roleDoc?.permissions || []),
+            ...(roleDoc ? [] : fallbackRole?.permissions || []),
+            ...(user.roleSlug === "admin" || user.roleSlug === "booking-manager" || user.roleSlug === "recruitment-manager"
+              ? (fallbackRole?.permissions || []).filter((p) => p.includes("_") && p !== "access_private_docs" && p !== "manage_settings" && p !== "manage_users")
+              : []),
+          ])
+        );
   const merged = Array.from(new Set([...basePermissions, ...(user.customPermissions || [])])) as PermissionKey[];
 
   return {

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import { BookingRequest } from "@/models/engagement";
+import { UmrahGroup } from "@/models/finance";
 import { bookingRequestSchema } from "@/lib/validation/schemas";
 import { generateReferenceNumber } from "@/lib/utils";
 import { sanitizeObject, stripHtml } from "@/lib/security/crypto";
@@ -25,6 +26,32 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
     const d = parsed.data;
+
+    // Prevent confirmed booking attempts if all published departure groups for this Umrah package are Sold Out
+    if (d.bookingType === "umrah" && d.itemSlug) {
+      const publicGroups = await UmrahGroup.find({
+        packageSlug: d.itemSlug,
+        showAvailabilityPublicly: true,
+        status: { $in: ["Active", "Sold Out"] },
+      })
+        .select("totalCapacity confirmedSeats status")
+        .lean();
+
+      if (publicGroups.length > 0) {
+        const hasCapacity = publicGroups.some(
+          (g) => g.status === "Active" && g.totalCapacity - g.confirmedSeats >= d.travelersCount
+        );
+        if (!hasCapacity) {
+          return NextResponse.json(
+            {
+              error:
+                "All published departures for this Umrah package are currently Sold Out. Please inquire via WhatsApp for next departures.",
+            },
+            { status: 409 }
+          );
+        }
+      }
+    }
 
     // Prevent accidental duplicate submission within 2 minutes
     const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);

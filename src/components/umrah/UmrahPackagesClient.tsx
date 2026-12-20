@@ -45,6 +45,13 @@ export interface UmrahPkgDTO {
   price: number;
   currency: string;
   availableCapacity: number;
+  publicDepartures?: Array<{
+    groupCode: string;
+    groupName: string;
+    departureDate?: string | null;
+    availableSeats: number;
+    isSoldOut: boolean;
+  }>;
   coverImage?: string;
   isDemo?: boolean;
 }
@@ -261,9 +268,28 @@ export function UmrahPackagesClient({
                           <span className="block text-[11px] text-[#64748B]">
                             {locale === "bn" ? "প্যাকেজ মূল্য" : "Package Fare"}
                           </span>
-                          <span className="text-[11px] font-semibold text-emerald-700">
-                            {pkg.availableCapacity} {locale === "bn" ? "আসন" : "capacity"}
-                          </span>
+                          {pkg.publicDepartures && pkg.publicDepartures.length > 0 ? (
+                            pkg.publicDepartures[0]?.isSoldOut ? (
+                              <span
+                                data-testid={`umrah-soldout-${pkg.slug}`}
+                                className="inline-block rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700"
+                              >
+                                {locale === "bn" ? "আসন পূর্ণ (Sold Out)" : "Sold Out"}
+                              </span>
+                            ) : (
+                              <span
+                                data-testid={`umrah-seats-${pkg.slug}`}
+                                className="text-[11px] font-semibold text-emerald-700"
+                              >
+                                {pkg.publicDepartures[0]?.availableSeats}{" "}
+                                {locale === "bn" ? "টি সিট খালি" : "seats available"}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-[11px] font-semibold text-emerald-700">
+                              {pkg.availableCapacity} {locale === "bn" ? "আসন" : "capacity"}
+                            </span>
+                          )}
                         </div>
                         <span className="text-xl font-extrabold text-[#0057D9]">
                           {formatCurrency(pkg.price, pkg.currency, locale)}
@@ -278,14 +304,26 @@ export function UmrahPackagesClient({
                           <span>{locale === "bn" ? "বিস্তারিত" : "Details"}</span>
                           <ArrowRight className="h-3 w-3" />
                         </Link>
-                        <Button
-                          size="sm"
-                          onClick={() => setBookingPkg(pkg)}
-                          className="h-9 px-2 text-xs"
-                        >
-                          <CalendarCheck className="h-3.5 w-3.5" />
-                          <span>{locale === "bn" ? "বুক" : "Book"}</span>
-                        </Button>
+                        {pkg.publicDepartures &&
+                        pkg.publicDepartures.length > 0 &&
+                        pkg.publicDepartures.every((d) => d.isSoldOut) ? (
+                          <Button
+                            size="sm"
+                            disabled
+                            className="h-9 cursor-not-allowed bg-slate-200 px-2 text-xs text-slate-500"
+                          >
+                            <span>{locale === "bn" ? "পূর্ণ" : "Sold Out"}</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => setBookingPkg(pkg)}
+                            className="h-9 px-2 text-xs"
+                          >
+                            <CalendarCheck className="h-3.5 w-3.5" />
+                            <span>{locale === "bn" ? "বুক" : "Book"}</span>
+                          </Button>
+                        )}
                         <a
                           href={waUrl}
                           target="_blank"

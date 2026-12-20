@@ -70,16 +70,65 @@ const HajjPackageSchema = new Schema<IHajjPackage>(
   { timestamps: true }
 );
 
+export const HAJJ_LIFECYCLE_STATUSES = [
+  "Pre-Registered",
+  "Registered",
+  "Processing",
+  "Confirmed",
+  "Completed",
+  "Cancelled",
+] as const;
+
+export type HajjLifecycleStatus = (typeof HAJJ_LIFECYCLE_STATUSES)[number];
+
 export interface IHajjRegistration extends Document {
   referenceNumber: string;
   stepStage: "pre-registration" | "final-registration" | "post-registration";
+  hajjYear: string;
+  officialTrackingNumber: string;
   fullName: string;
   phone: string;
   email: string;
+  photoUrl: string;
+  nidNumber: string;
   nidLast4?: string;
+  passportNumber: string;
+  passportMasked: string;
   passportLast4?: string;
+  passportExpiryDate?: Date | null;
   district: string;
+  customerType: "Direct" | "Agent";
+  agentId?: mongoose.Types.ObjectId | null;
+  agentName: string;
+  packageId?: mongoose.Types.ObjectId | null;
   packageSlug?: string;
+  packageTitle: string;
+  agreedPricePaisa: number;
+  totalPaidPaisa: number;
+  outstandingPaisa: number;
+  invoiceId?: mongoose.Types.ObjectId | null;
+  nextInstallmentDate?: Date | null;
+  lifecycleStatus: HajjLifecycleStatus;
+  visaStatus: "Pending" | "Biometric Done" | "Submitted" | "Issued" | "Not Applicable";
+  flightReference: string;
+  flightDate?: Date | null;
+  hotelAllotment: string;
+  minaCampInfo: string;
+  biometricStatus: string;
+  vaccinationStatus: string;
+  customFields: Record<string, string>;
+  installmentSchedule: Array<{
+    milestone: string;
+    dueDate?: Date | null;
+    amountPaisa: number;
+    status: "Scheduled" | "Paid" | "Overdue";
+  }>;
+  dossierTimeline: Array<{
+    event: string;
+    detail: string;
+    actorEmail: string;
+    createdAt: Date;
+  }>;
   notes: string;
   consentGiven: boolean;
   consentAt: Date;
@@ -87,6 +136,8 @@ export interface IHajjRegistration extends Document {
   status: InquiryStatus;
   adminNotes: string;
   sourcePage: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const HajjRegistrationSchema = new Schema<IHajjRegistration>(
@@ -98,13 +149,71 @@ const HajjRegistrationSchema = new Schema<IHajjRegistration>(
       default: "pre-registration",
       index: true,
     },
-    fullName: { type: String, required: true, trim: true },
-    phone: { type: String, required: true, trim: true },
+    hajjYear: { type: String, default: "2028", index: true },
+    officialTrackingNumber: { type: String, default: "", trim: true },
+    fullName: { type: String, required: true, trim: true, index: true },
+    phone: { type: String, required: true, trim: true, index: true },
     email: { type: String, default: "", trim: true },
+    photoUrl: { type: String, default: "" },
+    nidNumber: { type: String, default: "" },
     nidLast4: { type: String, default: "" },
+    passportNumber: { type: String, default: "", uppercase: true, trim: true },
+    passportMasked: { type: String, default: "" },
     passportLast4: { type: String, default: "" },
+    passportExpiryDate: { type: Date, default: null },
     district: { type: String, default: "" },
+    customerType: { type: String, enum: ["Direct", "Agent"], default: "Direct", index: true },
+    agentId: { type: Schema.Types.ObjectId, ref: "Agent", default: null, index: true },
+    agentName: { type: String, default: "" },
+    packageId: { type: Schema.Types.ObjectId, ref: "HajjPackage", default: null },
     packageSlug: { type: String, default: "" },
+    packageTitle: { type: String, default: "" },
+    agreedPricePaisa: { type: Number, default: 0, min: 0 },
+    totalPaidPaisa: { type: Number, default: 0, min: 0 },
+    outstandingPaisa: { type: Number, default: 0, min: 0 },
+    invoiceId: { type: Schema.Types.ObjectId, ref: "FinancialInvoice", default: null, index: true },
+    nextInstallmentDate: { type: Date, default: null },
+    lifecycleStatus: {
+      type: String,
+      enum: HAJJ_LIFECYCLE_STATUSES,
+      default: "Pre-Registered",
+      index: true,
+    },
+    visaStatus: {
+      type: String,
+      enum: ["Pending", "Biometric Done", "Submitted", "Issued", "Not Applicable"],
+      default: "Pending",
+      index: true,
+    },
+    flightReference: { type: String, default: "" },
+    flightDate: { type: Date, default: null },
+    hotelAllotment: { type: String, default: "" },
+    minaCampInfo: { type: String, default: "" },
+    biometricStatus: { type: String, default: "Pending" },
+    vaccinationStatus: { type: String, default: "Pending" },
+    customFields: { type: Schema.Types.Mixed, default: {} },
+    installmentSchedule: {
+      type: [
+        {
+          milestone: { type: String, required: true },
+          dueDate: { type: Date, default: null },
+          amountPaisa: { type: Number, default: 0, min: 0 },
+          status: { type: String, enum: ["Scheduled", "Paid", "Overdue"], default: "Scheduled" },
+        },
+      ],
+      default: [],
+    },
+    dossierTimeline: {
+      type: [
+        {
+          event: { type: String, required: true },
+          detail: { type: String, default: "" },
+          actorEmail: { type: String, default: "" },
+          createdAt: { type: Date, default: () => new Date() },
+        },
+      ],
+      default: [],
+    },
     notes: { type: String, default: "" },
     consentGiven: { type: Boolean, required: true },
     consentAt: { type: Date, required: true },
@@ -112,6 +221,25 @@ const HajjRegistrationSchema = new Schema<IHajjRegistration>(
     status: { type: String, enum: INQUIRY_STATUSES, default: "New", index: true },
     adminNotes: { type: String, default: "" },
     sourcePage: { type: String, default: "/hajj/register" },
+  },
+  { timestamps: true }
+);
+
+export interface IHajjQuota extends Document {
+  hajjYear: string;
+  totalQuota: number;
+  confirmedCount: number;
+  notes: string;
+  updatedByEmail: string;
+}
+
+const HajjQuotaSchema = new Schema<IHajjQuota>(
+  {
+    hajjYear: { type: String, required: true, unique: true, trim: true },
+    totalQuota: { type: Number, required: true, min: 0, default: 120 },
+    confirmedCount: { type: Number, required: true, min: 0, default: 0 },
+    notes: { type: String, default: "" },
+    updatedByEmail: { type: String, default: "" },
   },
   { timestamps: true }
 );
@@ -227,6 +355,8 @@ export interface ICustomPackageRequest extends Document {
   status: InquiryStatus;
   adminNotes: string;
   sourcePage: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const CustomPackageRequestSchema = new Schema<ICustomPackageRequest>(
@@ -261,6 +391,8 @@ export const HajjPackage: Model<IHajjPackage> =
   mongoose.models.HajjPackage || mongoose.model<IHajjPackage>("HajjPackage", HajjPackageSchema);
 export const HajjRegistration: Model<IHajjRegistration> =
   mongoose.models.HajjRegistration || mongoose.model<IHajjRegistration>("HajjRegistration", HajjRegistrationSchema);
+export const HajjQuota: Model<IHajjQuota> =
+  mongoose.models.HajjQuota || mongoose.model<IHajjQuota>("HajjQuota", HajjQuotaSchema);
 export const UmrahPackage: Model<IUmrahPackage> =
   mongoose.models.UmrahPackage || mongoose.model<IUmrahPackage>("UmrahPackage", UmrahPackageSchema);
 export const CustomPackageRequest: Model<ICustomPackageRequest> =

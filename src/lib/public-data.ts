@@ -29,6 +29,8 @@ import {
   SEOSettings,
   PageConfig,
   Airline,
+  UmrahGroup,
+  HajjQuota,
 } from "@/models";
 import { DEFAULT_PAGE_CONFIGS } from "@/lib/page-config-defaults";
 import {
@@ -220,24 +222,70 @@ export async function getHomepageData() {
 
 export async function getHajjModuleData() {
   await ensureConnectedAndSeeded();
-  const [settings, packages, reviews, whyChooseUs, albums] = await Promise.all([
-    WebsiteSettings.findOne({ key: "primary" }).lean(),
+  const settings = await WebsiteSettings.findOne({ key: "primary" }).lean();
+  const hajjYear = settings?.defaultHajjYear || "2028";
+  const [packages, reviews, whyChooseUs, albums, quotaDoc] = await Promise.all([
     HajjPackage.find({ isPublished: true }).sort({ displayOrder: 1 }).lean(),
     Review.find({ isPublished: true, category: "hajj" }).sort({ displayOrder: 1 }).lean(),
     PageContent.findOne({ pageKey: "hajj", sectionKey: "why-choose-us" }).lean(),
     GalleryAlbum.find({ isPublished: true, category: "hajj" }).sort({ displayOrder: 1 }).lean(),
+    HajjQuota.findOne({ hajjYear }).select("hajjYear totalQuota confirmedCount -_id").lean(),
   ]);
-  return serializeDoc({ settings, packages, reviews, whyChooseUs, albums });
+  const quotaAvailability = quotaDoc
+    ? {
+        hajjYear: quotaDoc.hajjYear,
+        isRegistrationOpen: quotaDoc.confirmedCount < quotaDoc.totalQuota,
+        remainingQuota: Math.max(0, quotaDoc.totalQuota - quotaDoc.confirmedCount),
+      }
+    : null;
+  return serializeDoc({ settings, packages, reviews, whyChooseUs, albums, quotaAvailability });
 }
 
 export async function getUmrahModuleData() {
   await ensureConnectedAndSeeded();
-  const [packages, reviews, whyChooseUs] = await Promise.all([
+  const [packages, reviews, whyChooseUs, publicGroups] = await Promise.all([
     UmrahPackage.find({ isPublished: true }).sort({ displayOrder: 1 }).lean(),
     Review.find({ isPublished: true, category: "umrah" }).sort({ displayOrder: 1 }).lean(),
     PageContent.findOne({ pageKey: "umrah", sectionKey: "why-choose-us" }).lean(),
+    UmrahGroup.find({
+      showAvailabilityPublicly: true,
+      status: { $in: ["Active", "Sold Out"] },
+      packageSlug: { $ne: "" },
+    })
+      .select("packageSlug groupCode groupName departureDate totalCapacity confirmedSeats status -_id")
+      .sort({ departureDate: 1 })
+      .lean(),
   ]);
-  return serializeDoc({ packages, reviews, whyChooseUs });
+
+  const groupMap = new Map<
+    string,
+    Array<{
+      groupCode: string;
+      groupName: string;
+      departureDate?: Date | null;
+      availableSeats: number;
+      isSoldOut: boolean;
+    }>
+  >();
+  for (const g of publicGroups) {
+    const arr = groupMap.get(g.packageSlug) || [];
+    const avail = Math.max(0, g.totalCapacity - g.confirmedSeats);
+    arr.push({
+      groupCode: g.groupCode,
+      groupName: g.groupName,
+      departureDate: g.departureDate,
+      availableSeats: avail,
+      isSoldOut: g.status === "Sold Out" || avail === 0,
+    });
+    groupMap.set(g.packageSlug, arr);
+  }
+
+  const enrichedPackages = packages.map((p) => ({
+    ...p,
+    publicDepartures: groupMap.get(p.slug) || [],
+  }));
+
+  return serializeDoc({ packages: enrichedPackages, reviews, whyChooseUs });
 }
 
 export async function getVisaRecruitmentData() {
