@@ -32,7 +32,7 @@ export function BrandLogos({
       ? "h-6 w-auto object-contain"
       : variant === "footer"
         ? "h-11 sm:h-[52px] w-auto object-contain"
-        : "h-[35px] min-[375px]:h-[38px] sm:h-[45px] xl:h-[52px] w-auto object-contain";
+        : "h-[35px] min-[375px]:h-[38px] sm:h-[45px] xl:h-[52px] w-auto object-contain -translate-y-1";
 
   const dividerClass =
     variant === "sidebar"
