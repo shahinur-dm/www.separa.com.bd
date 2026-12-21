@@ -216,10 +216,18 @@ export async function seedInitialDatabase(): Promise<{ seeded: boolean }> {
       children: [],
     },
     {
+      label: { en: "BLOG", bn: "ব্লগ" },
+      href: "/blog",
+      location: "header",
+      displayOrder: 8,
+      isActive: true,
+      children: [],
+    },
+    {
       label: { en: "COMPANY & GALLERY", bn: "প্রতিষ্ঠান ও গ্যালারি" },
       href: "/company",
       location: "header",
-      displayOrder: 8,
+      displayOrder: 9,
       isActive: true,
       children: [
         { label: { en: "About Us & Company Profile", bn: "আমাদের সম্পর্কে ও প্রোফাইল" }, href: "/company", displayOrder: 1 },

@@ -34,6 +34,7 @@ import {
   Bell,
   FileText,
   UserCircle2,
+  BookOpen,
 } from "lucide-react";
 import { ADMIN_MODULES, hasPermission } from "@/lib/auth/permissions";
 import type { AuthenticatedAdmin } from "@/lib/auth/session";
@@ -65,6 +66,7 @@ function getModuleIcon(id: string) {
   if (id.includes("tour")) return Palmtree;
   if (id.includes("medical")) return HeartPulse;
   if (id === "bookings") return CalendarCheck;
+  if (id === "blogs") return BookOpen;
   if (id === "inquiries" || id === "help-desk") return MessageSquare;
   if (id.includes("gallery") || id.includes("video") || id.includes("media")) return Images;
   if (id === "settings" || id === "contact-settings" || id === "seo") return Settings;
@@ -238,22 +240,48 @@ export function AdminShell({
                           m.id === "hajj-registrations"));
                     const ModIcon = getModuleIcon(m.id);
                     return (
-                      <Link
-                        key={m.id}
-                        href={m.href}
-                        onClick={() => setSidebarOpen(false)}
-                        title={m.label}
-                        className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
-                          active
-                            ? "bg-[#2563EB] text-white shadow-xs"
-                            : "text-blue-100/90 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10">
-                          <ModIcon className="h-3.5 w-3.5" />
-                        </span>
-                        {!collapsed && <span className="truncate">{m.label}</span>}
-                      </Link>
+                      <div key={m.id}>
+                        <Link
+                          href={m.href}
+                          onClick={() => setSidebarOpen(false)}
+                          title={m.label}
+                          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
+                            active
+                              ? "bg-[#2563EB] text-white shadow-xs"
+                              : "text-blue-100/90 hover:bg-white/10 hover:text-white"
+                          }`}
+                        >
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                            <ModIcon className="h-3.5 w-3.5" />
+                          </span>
+                          {!collapsed && <span className="truncate">{m.label}</span>}
+                        </Link>
+                        {m.id === "blogs" && !collapsed && (
+                          <div className="mt-1 ml-7 space-y-0.5 border-l border-blue-400/25 pl-2.5">
+                            <Link
+                              href="/admin/blogs"
+                              onClick={() => setSidebarOpen(false)}
+                              className="block rounded-lg px-2 py-1 text-[11px] font-medium text-blue-100/85 hover:bg-white/10 hover:text-white"
+                            >
+                              All Blogs
+                            </Link>
+                            <Link
+                              href="/admin/blogs?action=new"
+                              onClick={() => setSidebarOpen(false)}
+                              className="block rounded-lg px-2 py-1 text-[11px] font-medium text-blue-100/85 hover:bg-white/10 hover:text-white"
+                            >
+                              Add New Blog
+                            </Link>
+                            <Link
+                              href="/admin/blogs?tab=categories"
+                              onClick={() => setSidebarOpen(false)}
+                              className="block rounded-lg px-2 py-1 text-[11px] font-medium text-blue-100/85 hover:bg-white/10 hover:text-white"
+                            >
+                              Blog Categories
+                            </Link>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

@@ -175,6 +175,7 @@ export const ADMIN_MODULES: AdminModuleDef[] = [
   { id: "receive-payment", number: 45, label: "Receive Payment", href: "/admin/finance/due-list?action=receive-payment", group: "Financial Management", requiredPermission: "receive_payments" },
   { id: "payment-history", number: 46, label: "Payment History & Receipts", href: "/admin/finance/payments", group: "Financial Management", requiredPermission: "view_financial_dashboard" },
   { id: "agents", number: 47, label: "Agent Registry", href: "/admin/finance/agents", group: "Financial Management", requiredPermission: "view_master_due_list" },
+  { id: "blogs", number: 48, label: "Blog Management", href: "/admin/blogs", group: "Company, Media & Reviews", requiredPermission: "view" },
 ];
 
 export function hasPermission(userPermissions: readonly string[], required: PermissionKey): boolean {

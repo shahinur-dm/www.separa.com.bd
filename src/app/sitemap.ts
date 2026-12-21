@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { HajjPackage, UmrahPackage } from "@/models/pilgrimage";
 import { TourPackage } from "@/models/travel";
 import { OverseasJob } from "@/models/overseas";
+import { Blog } from "@/models/blog";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ const STATIC_PATHS = [
   "/air-tickets",
   "/tours",
   "/medical-support",
+  "/blog",
   "/company",
   "/company/management",
   "/company/gallery",
@@ -56,19 +58,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     await connectDB();
-    const [hajj, umrah, tours, jobs] = await Promise.all([
+    const [hajj, umrah, tours, jobs, blogs] = await Promise.all([
       HajjPackage.find({ isPublished: true }).select("slug updatedAt").lean(),
       UmrahPackage.find({ isPublished: true }).select("slug updatedAt").lean(),
       TourPackage.find({ isPublished: true }).select("slug updatedAt").lean(),
       OverseasJob.find({ isPublished: true, isActive: true }).select("slug updatedAt").lean(),
+      Blog.find({ status: "published" }).select("slug updatedAt publishedAt").lean(),
     ]);
 
-    const addDynamic = (prefix: string, items: Array<{ slug: string; updatedAt?: Date }>) => {
+    const addDynamic = (prefix: string, items: Array<{ slug: string; updatedAt?: Date; publishedAt?: Date }>) => {
       for (const item of items) {
         for (const locale of ["en", "bn"]) {
           entries.push({
             url: `${siteUrl}/${locale}${prefix}/${item.slug}`,
-            lastModified: item.updatedAt || now,
+            lastModified: item.updatedAt || item.publishedAt || now,
             changeFrequency: "weekly",
             priority: 0.75,
             alternates: {
@@ -86,6 +89,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     addDynamic("/umrah", umrah);
     addDynamic("/tours", tours);
     addDynamic("/visa/jobs", jobs);
+    addDynamic("/blog", blogs);
   } catch {
     // Fallback to static paths if DB unavailable during build
   }

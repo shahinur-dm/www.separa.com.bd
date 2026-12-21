@@ -30,6 +30,7 @@ export interface IWebsiteSettings extends Document {
   footerDisclaimer: { en: string; bn: string };
   copyrightText: { en: string; bn: string };
   whatsappClicksCount: number;
+  blogSeeded?: boolean;
 }
 
 const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
@@ -71,6 +72,7 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
     footerDisclaimer: { type: LocalizedTextSchema, default: () => ({}) },
     copyrightText: { type: LocalizedTextSchema, default: () => ({}) },
     whatsappClicksCount: { type: Number, default: 0 },
+    blogSeeded: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

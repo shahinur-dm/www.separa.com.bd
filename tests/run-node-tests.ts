@@ -42,7 +42,10 @@ import {
   MediaAsset,
   PageConfig,
 } from "../src/models";
-import { ensureConnectedAndSeeded, getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "../src/lib/public-data";
+import { ensureConnectedAndSeeded, getBlogDetailData, getBlogListingData, getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "../src/lib/public-data";
+import { sanitizeBlogHtml, buildTocAndContentHtml, estimateReadingTimeMinutes } from "../src/lib/blog-utils";
+import { seedInitialBlogs } from "../src/lib/blog-seed";
+import { Blog, BlogCategory } from "../src/models";
 import {
   generateFaviconBundle,
   FAVICON_PNG_SPECS,
@@ -349,6 +352,59 @@ async function runTests() {
     const customMeta = buildFaviconMetadataFields({ customFaviconEnabled: true, faviconVersion: "999" });
     assert.equal(customMeta.manifest, "/api/favicon/site.webmanifest?v=999");
     await FaviconBundle.deleteOne({ key: "published" });
+  });
+
+  await test("Header BLOG nav order, Blog HTML sanitizer, TOC extraction & idempotent blog seeding", async () => {
+    const headerNav = await Navigation.find({ location: "header", isActive: true })
+      .sort({ displayOrder: 1 })
+      .lean();
+    assert.equal(headerNav.length, 9);
+    assert.deepEqual(
+      headerNav.map((n) => n.href),
+      ["/", "/hajj", "/umrah", "/visa", "/air-tickets", "/tours", "/medical-support", "/blog", "/company"]
+    );
+    const blogNav = headerNav[7];
+    assert.ok(blogNav, "BLOG nav item must exist at position 8");
+    assert.equal(blogNav.label.en, "BLOG");
+    assert.equal(blogNav.label.bn, "ব্লগ");
+    assert.equal(blogNav.children.length, 0);
+
+    // Idempotent blog seeding
+    assert.equal(await BlogCategory.countDocuments(), 7);
+    assert.equal(await Blog.countDocuments(), 6);
+    await seedInitialBlogs();
+    assert.equal(await BlogCategory.countDocuments(), 7);
+    assert.equal(await Blog.countDocuments(), 6);
+
+    // Sanitizer blocks scripts, inline handlers, javascript: URIs, and preserves tables/headings
+    const dirty = `<h2>Guide</h2><script>alert(1)</script><p onclick="evil()">Read <a href="https://example.com">link</a> and <a href="javascript:alert(2)">bad</a></p><table><tr><th>Col</th></tr><tr><td>Val</td></tr></table>`;
+    const clean = sanitizeBlogHtml(dirty);
+    assert.equal(clean.includes("<script"), false);
+    assert.equal(clean.includes("onclick"), false);
+    assert.equal(clean.includes("javascript:"), false);
+    assert.equal(clean.includes("<table>"), true);
+
+    const { html: withIds, toc } = buildTocAndContentHtml(clean);
+    assert.equal(toc.length, 1);
+    assert.equal(withIds.includes('id="guide"'), true);
+    assert.ok(estimateReadingTimeMinutes("word ".repeat(360)) >= 2);
+
+    // Draft blogs must never appear publicly
+    const draftSlug = `draft-secret-test-${Date.now()}`;
+    const draftDoc = await Blog.create({
+      title: { en: "Secret Draft Article", bn: "খসড়া" },
+      slug: draftSlug,
+      categorySlug: "hajj",
+      categoryName: { en: "Hajj", bn: "হজ" },
+      shortDescription: { en: "Hidden draft", bn: "খসড়া" },
+      contentHtml: { en: "<p>Internal</p>", bn: "" },
+      status: "draft",
+    });
+    const publicDetail = await getBlogDetailData(draftSlug);
+    assert.equal(publicDetail, null);
+    const listCheck = await getBlogListingData({ q: "Secret Draft Article" });
+    assert.equal(listCheck.blogs.length, 0);
+    await Blog.findByIdAndDelete(draftDoc._id);
   });
 
   await disconnectDB();

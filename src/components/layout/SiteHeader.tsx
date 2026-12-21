@@ -144,7 +144,7 @@ export function SiteHeader({
       </div>
 
       {/* Main Sticky Navigation */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-1.5 px-3 py-2 sm:gap-2.5 sm:px-4 2xl:gap-4 2xl:px-6 sm:py-2.5">
         <Link
           href={`/${locale}`}
           data-testid="header-brand-logos"
@@ -161,7 +161,7 @@ export function SiteHeader({
         </Link>
 
         {/* Desktop Nav */}
-        <nav aria-label="Main Navigation" className="hidden items-center gap-0.5 xl:flex">
+        <nav aria-label="Main Navigation" className="hidden items-center gap-0.5 xl:flex 2xl:gap-1">
           {headerItems.map((item) => {
             const hasChildren = item.children && item.children.length > 0;
             const active = isActive(item.href);
@@ -177,7 +177,7 @@ export function SiteHeader({
                 <div className="flex items-center">
                   <Link
                     href={toLocalizedHref(item.href)}
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-bold tracking-tight transition-colors ${
+                    className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 2xl:px-2 py-2 text-[11px] font-bold tracking-tight transition-colors ${
                       active
                         ? "bg-[#EFF6FF] text-[#0057D9]"
                         : "text-[#0F172A] hover:bg-[#EFF6FF] hover:text-[#0057D9]"
@@ -214,7 +214,7 @@ export function SiteHeader({
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href={`/${locale}/contact`}
-            className="hidden whitespace-nowrap rounded-xl bg-[#0057D9] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#062B5B] sm:inline-flex"
+            className="hidden whitespace-nowrap rounded-xl bg-[#0057D9] px-3 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#062B5B] sm:inline-flex 2xl:px-4"
           >
             {locale === "bn" ? "যোগাযোগ করুন" : "Contact Us"}
           </Link>

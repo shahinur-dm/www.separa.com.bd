@@ -31,7 +31,10 @@ import {
   Airline,
   UmrahGroup,
   HajjQuota,
+  Blog,
+  BlogCategory,
 } from "@/models";
+import { seedInitialBlogs } from "@/lib/blog-seed";
 import { DEFAULT_PAGE_CONFIGS } from "@/lib/page-config-defaults";
 import {
   DEFAULT_HERO_SERVICES,
@@ -111,6 +114,26 @@ async function runIdempotentPortalUpgrade() {
     { slug: { $in: ["maldives", "italy"] } },
     { $set: { isVerificationVisible: true } }
   );
+
+  // 7. Ensure BLOG header item exists between MEDICAL SUPPORT (7) and COMPANY & GALLERY (9)
+  const existingBlogNav = await Navigation.countDocuments({ location: "header", href: "/blog" });
+  if (existingBlogNav === 0) {
+    await Navigation.updateMany(
+      { location: "header", displayOrder: { $gte: 8 } },
+      { $inc: { displayOrder: 1 } }
+    );
+    await Navigation.create({
+      label: { en: "BLOG", bn: "ব্লগ" },
+      href: "/blog",
+      location: "header",
+      displayOrder: 8,
+      isActive: true,
+      children: [],
+    });
+  }
+
+  // 8. Seed initial blog categories & 6 bilingual demo articles (idempotent)
+  await seedInitialBlogs();
 }
 
 export async function ensureConnectedAndSeeded() {
@@ -126,10 +149,12 @@ export async function ensureConnectedAndSeeded() {
     }
     await seedingPromise;
   } else {
-    const [pageCfgCount, heroSvcCount, quickLinkCount] = await Promise.all([
+    const [pageCfgCount, heroSvcCount, quickLinkCount, blogNavCount, settingsDoc] = await Promise.all([
       PageConfig.countDocuments(),
       Service.countDocuments({ placement: "hero-shortcut" }),
       Navigation.countDocuments({ location: "footer-quick-link" }),
+      Navigation.countDocuments({ location: "header", href: "/blog" }),
+      WebsiteSettings.findOne({ key: "primary" }).select("blogSeeded").lean(),
     ]);
     if (pageCfgCount === 0) {
       for (const cfg of DEFAULT_PAGE_CONFIGS) {
@@ -140,7 +165,7 @@ export async function ensureConnectedAndSeeded() {
         );
       }
     }
-    if (heroSvcCount === 0 || quickLinkCount === 0) {
+    if (heroSvcCount === 0 || quickLinkCount === 0 || blogNavCount === 0 || !settingsDoc?.blogSeeded) {
       if (!upgradePromise) {
         upgradePromise = runIdempotentPortalUpgrade().finally(() => {
           upgradePromise = null;
@@ -397,5 +422,82 @@ export async function getSearchCatalogData() {
     airlines,
     tours,
     medicals,
+  });
+}
+
+export async function getBlogListingData(params: {
+  q?: string;
+  category?: string;
+  page?: number;
+  limit?: number;
+}) {
+  await ensureConnectedAndSeeded();
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(24, Math.max(1, params.limit || 9));
+  const skip = (page - 1) * limit;
+  const q = (params.q || "").trim();
+  const category = (params.category || "").trim().toLowerCase();
+
+  const filter: Record<string, unknown> = { status: "published" };
+  if (category && category !== "all") {
+    filter.categorySlug = category;
+  }
+  if (q) {
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    filter.$or = [
+      { "title.en": regex },
+      { "title.bn": regex },
+      { "shortDescription.en": regex },
+      { "shortDescription.bn": regex },
+      { tags: regex },
+      { authorName: regex },
+    ];
+  }
+
+  const [blogs, total, featuredBlogs, categories] = await Promise.all([
+    Blog.find(filter)
+      .sort({ isFeatured: -1, publishedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Blog.countDocuments(filter),
+    Blog.find({ status: "published", isFeatured: true })
+      .sort({ publishedAt: -1 })
+      .limit(2)
+      .lean(),
+    BlogCategory.find({ isActive: true }).sort({ displayOrder: 1, "name.en": 1 }).lean(),
+  ]);
+
+  return serializeDoc({
+    blogs,
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    featuredBlogs,
+    categories,
+  });
+}
+
+export async function getBlogDetailData(slug: string) {
+  await ensureConnectedAndSeeded();
+  const blog = await Blog.findOne({ slug: slug.toLowerCase(), status: "published" }).lean();
+  if (!blog) return null;
+
+  const related = await Blog.find({
+    status: "published",
+    slug: { $ne: blog.slug },
+    $or: [{ categorySlug: blog.categorySlug }, { isFeatured: true }],
+  })
+    .sort({ categorySlug: 1, publishedAt: -1 })
+    .limit(3)
+    .lean();
+
+  const category = await BlogCategory.findOne({ slug: blog.categorySlug, isActive: true }).lean();
+
+  return serializeDoc({
+    blog,
+    category,
+    related,
   });
 }
