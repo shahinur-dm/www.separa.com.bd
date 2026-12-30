@@ -9,7 +9,16 @@ function createNextIntlPluginSafe() {
 }
 
 export default function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+
+  const localizedAdminMatch = pathname.match(/^\/(en|bn)(\/admin(?:\/.*)?)$/);
+  if (localizedAdminMatch) {
+    const targetPath = `${localizedAdminMatch[2]}${search}`;
+    const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const proto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "") || "https";
+    const targetUrl = host ? new URL(targetPath, `${proto}://${host}`) : new URL(targetPath, request.url);
+    return NextResponse.redirect(targetUrl);
+  }
 
   if (
     pathname.startsWith("/admin") ||
