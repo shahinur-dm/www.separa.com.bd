@@ -41,6 +41,7 @@ import {
   AdminUser,
   MediaAsset,
   PageConfig,
+  HajjPackage,
 } from "../src/models";
 import { ensureConnectedAndSeeded, getBlogDetailData, getBlogListingData, getHomepageData, getPageConfig, getSearchCatalogData, getSiteShellData } from "../src/lib/public-data";
 import { sanitizeBlogHtml, buildTocAndContentHtml, estimateReadingTimeMinutes } from "../src/lib/blog-utils";
@@ -169,7 +170,8 @@ async function runTests() {
     assert.equal(await TeamMember.countDocuments(), 12);
     assert.equal(await Accreditation.countDocuments(), 5);
     assert.ok((await VerificationLink.countDocuments()) >= 9);
-    assert.ok((await UmrahPackage.countDocuments()) >= 3);
+    assert.ok((await HajjPackage.countDocuments()) >= 4, "Expected at least 4 Hajj packages seeded");
+    assert.ok((await UmrahPackage.countDocuments()) >= 7, "Expected 3 base + 4 Ramadan/custom Umrah packages seeded");
     assert.ok((await MediaAsset.countDocuments()) >= 2);
     const shell = await getSiteShellData();
     assert.ok(shell.settings?.shukranLogoUrl);

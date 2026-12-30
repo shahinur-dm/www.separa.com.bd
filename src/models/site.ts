@@ -31,6 +31,7 @@ export interface IWebsiteSettings extends Document {
   copyrightText: { en: string; bn: string };
   whatsappClicksCount: number;
   blogSeeded?: boolean;
+  pilgrimageV2Seeded?: boolean;
 }
 
 const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
@@ -73,6 +74,7 @@ const WebsiteSettingsSchema = new Schema<IWebsiteSettings>(
     copyrightText: { type: LocalizedTextSchema, default: () => ({}) },
     whatsappClicksCount: { type: Number, default: 0 },
     blogSeeded: { type: Boolean, default: false },
+    pilgrimageV2Seeded: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

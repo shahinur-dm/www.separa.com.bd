@@ -125,10 +125,10 @@ export const DEFAULT_PAGE_CONFIGS: DefaultPageSeed[] = [
       secondaryCtaUrl: "/hajj/customize",
     },
     searchConfig: {
-      enabled: true,
+      enabled: false,
       serviceKey: "hajj",
       searchButtonLabel: { en: "Search Hajj", bn: "হজ খুঁজুন" },
-      supportedFilters: ["year", "package", "duration", "priceRange"],
+      supportedFilters: [],
       defaultFilters: {},
       fieldLabels: {},
       fieldPlaceholders: {},

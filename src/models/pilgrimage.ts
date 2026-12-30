@@ -22,6 +22,20 @@ export interface IHajjPackage extends Document {
   includedServices: { en: string[]; bn: string[] };
   excludedServices: { en: string[]; bn: string[] };
   price: number;
+  standardPrice?: number | null;
+  premiumPriceNote?: { en: string; bn: string };
+  standardPriceNote?: { en: string; bn: string };
+  expectedDateLabel?: { en: string; bn: string };
+  tierBadge?: { en: string; bn: string };
+  tierSubtitle?: { en: string; bn: string };
+  tierColor?: "blue" | "emerald" | "purple" | "amber";
+  hotelDistanceMakkahText?: { en: string; bn: string };
+  hotelDistanceMadinahText?: { en: string; bn: string };
+  flightsUpText?: { en: string; bn: string };
+  flightsDownText?: { en: string; bn: string };
+  specialServicesSummary?: { en: string; bn: string };
+  highlights?: { en: string[]; bn: string[] };
+  itinerarySummary?: { en: string; bn: string };
   currency: string;
   availabilityText: { en: string; bn: string };
   availableSeats: number;
@@ -56,6 +70,20 @@ const HajjPackageSchema = new Schema<IHajjPackage>(
     includedServices: { type: LocalizedListSchema, default: () => ({}) },
     excludedServices: { type: LocalizedListSchema, default: () => ({}) },
     price: { type: Number, required: true, min: 0 },
+    standardPrice: { type: Number, default: null, min: 0 },
+    premiumPriceNote: { type: LocalizedTextSchema, default: () => ({}) },
+    standardPriceNote: { type: LocalizedTextSchema, default: () => ({}) },
+    expectedDateLabel: { type: LocalizedTextSchema, default: () => ({}) },
+    tierBadge: { type: LocalizedTextSchema, default: () => ({}) },
+    tierSubtitle: { type: LocalizedTextSchema, default: () => ({}) },
+    tierColor: { type: String, enum: ["blue", "emerald", "purple", "amber"], default: "blue" },
+    hotelDistanceMakkahText: { type: LocalizedTextSchema, default: () => ({}) },
+    hotelDistanceMadinahText: { type: LocalizedTextSchema, default: () => ({}) },
+    flightsUpText: { type: LocalizedTextSchema, default: () => ({}) },
+    flightsDownText: { type: LocalizedTextSchema, default: () => ({}) },
+    specialServicesSummary: { type: LocalizedTextSchema, default: () => ({}) },
+    highlights: { type: LocalizedListSchema, default: () => ({}) },
+    itinerarySummary: { type: LocalizedTextSchema, default: () => ({}) },
     currency: { type: String, default: "BDT" },
     availabilityText: { type: LocalizedTextSchema, default: () => ({}) },
     availableSeats: { type: Number, default: 40 },
@@ -247,7 +275,7 @@ const HajjQuotaSchema = new Schema<IHajjQuota>(
 export interface IUmrahPackage extends Document {
   title: { en: string; bn: string };
   slug: string;
-  category: "scheduled" | "14-day" | "monthly" | "family" | "individual";
+  category: "scheduled" | "14-day" | "monthly" | "family" | "individual" | "ramadan";
   travelMonth: { en: string; bn: string };
   durationDays: number;
   departureDate?: Date | null;
@@ -273,6 +301,20 @@ export interface IUmrahPackage extends Document {
   includedServices: { en: string[]; bn: string[] };
   excludedServices: { en: string[]; bn: string[] };
   price: number;
+  standardPrice?: number | null;
+  premiumPriceNote?: { en: string; bn: string };
+  standardPriceNote?: { en: string; bn: string };
+  expectedDateLabel?: { en: string; bn: string };
+  tierBadge?: { en: string; bn: string };
+  tierSubtitle?: { en: string; bn: string };
+  tierColor?: "blue" | "emerald" | "purple" | "amber";
+  makkahDistanceText?: { en: string; bn: string };
+  madinahDistanceText?: { en: string; bn: string };
+  flightsUpText?: { en: string; bn: string };
+  flightsDownText?: { en: string; bn: string };
+  specialServicesSummary?: { en: string; bn: string };
+  highlights?: { en: string[]; bn: string[] };
+  itinerarySummary?: { en: string; bn: string };
   currency: string;
   availableCapacity: number;
   terms: { en: string; bn: string };
@@ -290,7 +332,7 @@ const UmrahPackageSchema = new Schema<IUmrahPackage>(
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     category: {
       type: String,
-      enum: ["scheduled", "14-day", "monthly", "family", "individual"],
+      enum: ["scheduled", "14-day", "monthly", "family", "individual", "ramadan"],
       default: "14-day",
       index: true,
     },
@@ -319,6 +361,20 @@ const UmrahPackageSchema = new Schema<IUmrahPackage>(
     includedServices: { type: LocalizedListSchema, default: () => ({}) },
     excludedServices: { type: LocalizedListSchema, default: () => ({}) },
     price: { type: Number, required: true, min: 0 },
+    standardPrice: { type: Number, default: null, min: 0 },
+    premiumPriceNote: { type: LocalizedTextSchema, default: () => ({}) },
+    standardPriceNote: { type: LocalizedTextSchema, default: () => ({}) },
+    expectedDateLabel: { type: LocalizedTextSchema, default: () => ({}) },
+    tierBadge: { type: LocalizedTextSchema, default: () => ({}) },
+    tierSubtitle: { type: LocalizedTextSchema, default: () => ({}) },
+    tierColor: { type: String, enum: ["blue", "emerald", "purple", "amber"], default: "blue" },
+    makkahDistanceText: { type: LocalizedTextSchema, default: () => ({}) },
+    madinahDistanceText: { type: LocalizedTextSchema, default: () => ({}) },
+    flightsUpText: { type: LocalizedTextSchema, default: () => ({}) },
+    flightsDownText: { type: LocalizedTextSchema, default: () => ({}) },
+    specialServicesSummary: { type: LocalizedTextSchema, default: () => ({}) },
+    highlights: { type: LocalizedListSchema, default: () => ({}) },
+    itinerarySummary: { type: LocalizedTextSchema, default: () => ({}) },
     currency: { type: String, default: "BDT" },
     availableCapacity: { type: Number, default: 40 },
     terms: { type: LocalizedTextSchema, default: () => ({}) },

@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { clearSessionCookie, getAdminSession, logAdminActivity, revokeCurrentSession } from "@/lib/auth/session";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const admin = await getAdminSession();
   if (admin) {
     await logAdminActivity({
@@ -13,6 +13,6 @@ export async function POST() {
   }
   await revokeCurrentSession();
   const res = NextResponse.json({ ok: true });
-  clearSessionCookie(res);
+  clearSessionCookie(res, request);
   return res;
 }

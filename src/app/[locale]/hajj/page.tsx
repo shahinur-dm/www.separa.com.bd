@@ -1,6 +1,17 @@
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle2, MapPin, Plane, Star, Users, ShieldCheck, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  MapPin,
+  Plane,
+  Star,
+  Users,
+  ShieldCheck,
+  RotateCcw,
+  Utensils,
+  Sparkles,
+} from "lucide-react";
 import {
   getHajjModuleData,
   getPageConfig,
@@ -63,13 +74,8 @@ export default async function HajjLandingPage({
         pageConfig={pageConfig}
         activeService="hajj"
         catalog={catalog}
+        showSearch={false}
         whatsappNumber={whatsappNumber}
-        initialSearchValues={{
-          year: sp.year || "",
-          package: sp.package || "",
-          duration: sp.duration || "",
-          priceRange: sp.priceRange || "",
-        }}
         badgeOverride={appLocale === "bn" ? `হজ ${hajjYear}` : `HAJJ ${hajjYear}`}
         leftAction={{
           label: appLocale === "bn" ? "হজ প্রাক-নিবন্ধন করুন" : "Start Registration (NID / Passport)",
@@ -135,7 +141,7 @@ export default async function HajjLandingPage({
             </div>
           </div>
         ) : (
-          <StaggerGrid className="grid gap-6 lg:grid-cols-3">
+          <StaggerGrid className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {filteredPackages.map((pkg: {
               _id: string;
               slug: string;
@@ -144,6 +150,12 @@ export default async function HajjLandingPage({
               durationDays: number;
               makkahDistanceMeters: number;
               madinahDistanceMeters: number;
+              hotelDistanceMakkahText?: { en: string; bn?: string };
+              hotelDistanceMadinahText?: { en: string; bn?: string };
+              flightsUpText?: { en: string; bn?: string };
+              specialServicesSummary?: { en: string; bn?: string };
+              tierBadge?: { en: string; bn?: string };
+              tierColor?: string;
               hotelRating: number;
               airline: { en: string; bn?: string };
               mealPlan: { en: string; bn?: string };
@@ -153,76 +165,125 @@ export default async function HajjLandingPage({
               isDemo?: boolean;
             }) => {
               const title = localizeField(pkg.title, appLocale);
+              const tierBadge = localizeField(pkg.tierBadge, appLocale);
+              const makkahDist = localizeField(pkg.hotelDistanceMakkahText, appLocale) || `${pkg.makkahDistanceMeters}m`;
+              const madinahDist = localizeField(pkg.hotelDistanceMadinahText, appLocale) || `${pkg.madinahDistanceMeters}m`;
+              const flightUp = localizeField(pkg.flightsUpText, appLocale) || localizeField(pkg.airline, appLocale);
+              const specialSvc =
+                localizeField(pkg.specialServicesSummary, appLocale) ||
+                "Ziyarah + Guide + Da'ee + Workshop";
+
+              const topBarClass =
+                pkg.tierColor === "emerald"
+                  ? "from-emerald-500 to-teal-600"
+                  : pkg.tierColor === "purple"
+                    ? "from-violet-600 to-purple-700"
+                    : pkg.tierColor === "amber"
+                      ? "from-amber-500 to-orange-600"
+                      : "from-[#0057D9] to-[#2563EB]";
+
               return (
                 <StaggerItem key={pkg._id}>
-                  <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-                    <div className="relative h-52 overflow-hidden bg-[#062B5B]">
-                      <Image
-                        src={pkg.coverImage || "/images/demo/hero-hajj.webp"}
-                        alt={title}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 33vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  <div
+                    data-testid={`hajj-card-${pkg.slug}`}
+                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#2563EB] hover:shadow-xl"
+                  >
+                    <div className={`h-1.5 w-full bg-gradient-to-r ${topBarClass}`} />
+
+                    <Link
+                      href={`/${appLocale}/hajj/${pkg.slug}`}
+                      className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-[#0057D9]"
+                    >
+                      <div className="relative h-48 overflow-hidden bg-[#062B5B]">
+                        <Image
+                          src={pkg.coverImage || "/images/demo/hero-hajj.webp"}
+                          alt={title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#062B5B]/75 to-transparent" />
+                        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                          <Badge variant="navy">Hajj {pkg.hajjYear || hajjYear}</Badge>
+                          {tierBadge && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-[#0057D9] shadow-xs">
+                              <Sparkles className="h-3 w-3" />
+                              {tierBadge}
+                            </span>
+                          )}
+                          {pkg.isDemo && <Badge variant="warning">Sample</Badge>}
+                          {data.quotaAvailability && !data.quotaAvailability.isRegistrationOpen && (
+                            <Badge variant="warning">
+                              {appLocale === "bn" ? "কোটা পূর্ণ" : "Quota Full"}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-1 flex-col p-5">
+                        <h3 className="text-base font-extrabold leading-snug text-[#062B5B] transition-colors group-hover:text-[#0057D9]">
+                          {title}
+                        </h3>
+
+                        <div className="mt-3.5 space-y-2 text-xs text-[#475569]">
+                          <div className="flex items-start gap-2">
+                            <Plane className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0057D9]" />
+                            <span>
+                              <strong>{appLocale === "bn" ? "সময়কাল ও ফ্লাইট:" : "Duration & Flight:"}</strong>{" "}
+                              {pkg.durationDays} {appLocale === "bn" ? "দিন" : "Days"} • {flightUp}
+                            </span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                            <span>
+                              <strong>Makkah:</strong> {makkahDist}
+                            </span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C3AED]" />
+                            <span>
+                              <strong>Madinah:</strong> {madinahDist}
+                            </span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <Utensils className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+                            <span className="line-clamp-2">
+                              {pkg.hotelRating}-Star • {localizeField(pkg.mealPlan, appLocale)}
+                            </span>
+                          </div>
+                          <div className="rounded-xl bg-[#EFF6FF] px-3 py-2 text-[11px] font-semibold text-[#062B5B]">
+                            <Star className="mr-1 inline h-3 w-3 text-[#0057D9]" />
+                            {specialSvc}
+                          </div>
+                        </div>
+
+                        <div className="mt-auto pt-4">
+                          <div className="flex items-baseline justify-between border-t border-[#E2E8F0] pt-3.5">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                              {appLocale === "bn" ? "শুরু মূল্য" : "Starts From"}
+                            </span>
+                            <span className="text-lg font-extrabold text-[#0057D9]">
+                              {formatCurrency(pkg.price, pkg.currency, appLocale)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+
+                    <div className="grid grid-cols-2 gap-2 px-5 pb-5">
+                      <Link
+                        href={`/${appLocale}/hajj/${pkg.slug}`}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#0057D9] px-3 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#062B5B]"
+                      >
+                        <span>{appLocale === "bn" ? "বিস্তারিত দেখুন" : "View Details"}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                      <WhatsAppButton
+                        phone={whatsappNumber}
+                        message={`Assalamu Alaikum, I want details about ${title}`}
+                        label="WhatsApp"
+                        size="sm"
                       />
-                      <div className="absolute left-3 top-3 flex gap-2">
-                        <Badge variant="navy">Hajj {pkg.hajjYear || hajjYear}</Badge>
-                        {pkg.isDemo && <Badge variant="warning">Sample Rate</Badge>}
-                        {data.quotaAvailability && !data.quotaAvailability.isRegistrationOpen && (
-                          <Badge variant="warning">
-                            {appLocale === "bn" ? "কোটা পূর্ণ" : "Quota Full"}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-6">
-                      <h3 className="text-lg font-bold text-[#0F172A]">{title}</h3>
-                      <div className="mt-4 space-y-2 text-xs text-[#64748B]">
-                        <div className="flex items-center gap-2">
-                          <Plane className="h-4 w-4 shrink-0 text-[#0057D9]" />
-                          <span>
-                            {localizeField(pkg.airline, appLocale)} • {pkg.durationDays}{" "}
-                            {appLocale === "bn" ? "দিন" : "Days"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 shrink-0 text-[#0057D9]" />
-                          <span>
-                            Makkah: {pkg.makkahDistanceMeters}m • Madinah: {pkg.madinahDistanceMeters}m
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Star className="h-4 w-4 shrink-0 text-amber-500" />
-                          <span>
-                            {pkg.hotelRating}-Star Hotel • {localizeField(pkg.mealPlan, appLocale)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="mt-auto pt-5">
-                        <div className="mb-4 flex items-baseline justify-between border-t border-[#E2E8F0] pt-4">
-                          <span className="text-xs text-[#64748B]">
-                            {appLocale === "bn" ? "প্যাকেজ ফি" : "Package Fee"}
-                          </span>
-                          <span className="text-xl font-extrabold text-[#0057D9]">
-                            {formatCurrency(pkg.price, pkg.currency, appLocale)}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Link
-                            href={`/${appLocale}/hajj/${pkg.slug}`}
-                            className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#0057D9] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#062B5B]"
-                          >
-                            <span>{appLocale === "bn" ? "বিস্তারিত" : "View Details"}</span>
-                          </Link>
-                          <WhatsAppButton
-                            phone={whatsappNumber}
-                            message={`Assalamu Alaikum, I want details about ${title}`}
-                            label="WhatsApp"
-                            size="sm"
-                          />
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </StaggerItem>

@@ -271,16 +271,28 @@ async function main() {
     console.log("PASS: All 6 service cards navigate directly to dedicated pages at top (EN & BN + Browser Back)");
 
     // 3. Verify Context-Aware Search + Screenshots for All 6 Service Pages
-    // Hajj
+    // Hajj (no search bar/button on Hajj page + 4 Hajj packages + dedicated landing page on click)
     await page.goto(`${BASE_URL}/en/hajj`, { waitUntil: "networkidle" });
-    await page.selectOption("#search-hajj-dur", "20");
-    await page.locator('form[role="search"] button[type="submit"]').click();
-    await waitForSearchParam(page, "duration=20");
-    await page.locator("#results").getByText("VIP Short Duration").first().waitFor({ state: "visible" });
+    assert.equal(await page.locator("#search-hajj-dur").count(), 0, "Hajj page must not display Search bar/button");
+    const hajjCardsCount = await page.locator('[data-testid^="hajj-card-"]').count();
+    assert.equal(hajjCardsCount, 4, `Expected 4 Hajj packages on /en/hajj, found ${hajjCardsCount}`);
     await assertNoBrokenVisibleImages(page, "/en/hajj");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-desktop.png"), fullPage: false, animations: "disabled" });
+
+    // Click Hajj package card -> standalone landing page with clear CTAs
+    await page.getByTestId("hajj-card-hajj-2028-package-4").getByRole("link", { name: /Premium Baitullah View/i }).first().click();
+    await page.waitForURL("**/en/hajj/hajj-2028-package-4");
+    await page.getByRole("link", { name: /Book This Package/i }).waitFor({ state: "visible" });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-hajj-package-landing.png") });
+
+    // Verify Homepage Hajj search still filters /en/hajj results accurately
+    await page.goto(`${BASE_URL}/en`, { waitUntil: "networkidle" });
+    await page.selectOption("#search-hajj-dur", "20");
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await waitForSearchParam(page, "duration=20");
+    await page.locator("#results").getByText("VIP Short Duration").first().waitFor({ state: "visible" });
 
     // Umrah
     await page.goto(`${BASE_URL}/en/umrah`, { waitUntil: "networkidle" });
@@ -292,6 +304,13 @@ async function main() {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-umrah-desktop.png"), fullPage: false, animations: "disabled" });
+    // Verify clicking Ramadan Umrah card opens its separate landing page
+    await page.goto(`${BASE_URL}/en/umrah`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Ramadan Special/i }).click();
+    await page.getByTestId("umrah-card-rahmat-umrah-ramadan-first-14-days").getByRole("link", { name: /Details/i }).click();
+    await page.waitForURL("**/en/umrah/rahmat-umrah-ramadan-first-14-days");
+    await page.getByRole("link", { name: /Book This Package/i }).waitFor({ state: "visible" });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "e2e-umrah-package-landing.png") });
 
     // Visa & Jobs
     await page.goto(`${BASE_URL}/en/visa`, { waitUntil: "networkidle" });

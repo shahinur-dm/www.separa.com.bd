@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { Lock, AlertCircle, ShieldCheck } from "lucide-react";
+import { Lock, AlertCircle, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,14 +20,14 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Invalid credentials");
       } else {
-        router.push("/admin");
-        router.refresh();
+        // Hard navigation ensures freshly set HttpOnly session cookie is sent immediately on next request
+        window.location.assign("/admin");
       }
     } catch {
       setError("Unable to reach authentication service.");
@@ -81,14 +80,25 @@ export default function AdminLoginPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Password</label>
-            <Input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#0057D9]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <Button type="submit" disabled={loading} size="lg" className="w-full" data-testid="admin-login-submit">

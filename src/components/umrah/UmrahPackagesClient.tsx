@@ -13,6 +13,8 @@ import {
   MessageCircle,
   CalendarCheck,
   RotateCcw,
+  Sparkles,
+  Calendar,
 } from "lucide-react";
 import { Badge, Button } from "@/components/ui/primitives";
 import { BookingModal } from "@/components/forms/BookingModal";
@@ -25,13 +27,17 @@ export interface UmrahPkgDTO {
   title: LocalizedText;
   category: string;
   travelMonth: LocalizedText;
+  expectedDateLabel?: LocalizedText;
   durationDays: number;
   airline: LocalizedText;
   flightType: string;
+  flightsUpText?: LocalizedText;
   makkahHotel: LocalizedText;
   madinahHotel: LocalizedText;
   makkahDistanceMeters: number;
   madinahDistanceMeters: number;
+  makkahDistanceText?: LocalizedText;
+  madinahDistanceText?: LocalizedText;
   bengaliMealInfo: LocalizedText;
   breakfastIncluded: boolean;
   lunchIncluded: boolean;
@@ -43,6 +49,13 @@ export interface UmrahPkgDTO {
   airportTransfer: boolean;
   visaSupport: boolean;
   price: number;
+  standardPrice?: number | null;
+  premiumPriceNote?: LocalizedText;
+  standardPriceNote?: LocalizedText;
+  tierBadge?: LocalizedText;
+  tierSubtitle?: LocalizedText;
+  tierColor?: string;
+  specialServicesSummary?: LocalizedText;
   currency: string;
   availableCapacity: number;
   publicDepartures?: Array<{
@@ -87,9 +100,10 @@ export function UmrahPackagesClient({
 
   const categories = [
     { key: "all", label: locale === "bn" ? "সকল প্যাকেজ" : "All Packages" },
+    { key: "ramadan", label: locale === "bn" ? "রমজান স্পেশাল" : "Ramadan Special" },
     { key: "14-day", label: locale === "bn" ? "১৪ দিনের প্যাকেজ" : "14-Day Packages" },
     { key: "monthly", label: locale === "bn" ? "মাসিক প্যাকেজ" : "Monthly" },
-    { key: "family", label: locale === "bn" ? "ফ্যামিলি" : "Family" },
+    { key: "family", label: locale === "bn" ? "ফ্যামিলি / কাস্টম" : "Family" },
     { key: "individual", label: locale === "bn" ? "একক" : "Individual" },
     { key: "scheduled", label: locale === "bn" ? "নির্ধারিত গ্রুপ" : "Scheduled Group" },
   ];
@@ -181,9 +195,30 @@ export function UmrahPackagesClient({
           </div>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((pkg, idx) => {
             const title = localizeField(pkg.title, locale);
+            const tierBadge = localizeField(pkg.tierBadge, locale);
+            const dateLabel =
+              localizeField(pkg.expectedDateLabel, locale) ||
+              localizeField(pkg.travelMonth, locale);
+            const flightInfo =
+              localizeField(pkg.flightsUpText, locale) ||
+              `${localizeField(pkg.airline, locale)} (${pkg.flightType === "direct" ? "Direct" : "Transit"})`;
+            const makkahInfo =
+              localizeField(pkg.makkahDistanceText, locale) || `${pkg.makkahDistanceMeters}m`;
+            const madinahInfo =
+              localizeField(pkg.madinahDistanceText, locale) || `${pkg.madinahDistanceMeters}m`;
+
+            const topBarClass =
+              pkg.tierColor === "emerald"
+                ? "from-emerald-500 to-teal-600"
+                : pkg.tierColor === "purple"
+                  ? "from-violet-600 to-purple-700"
+                  : pkg.tierColor === "amber"
+                    ? "from-amber-500 to-orange-600"
+                    : "from-[#0057D9] to-[#2563EB]";
+
             const waUrl = buildWhatsAppUrl(
               whatsappNumber,
               `Assalamu Alaikum, I would like to book Umrah Package: ${title} (${formatCurrency(pkg.price, pkg.currency, "en")})`
@@ -197,144 +232,183 @@ export function UmrahPackagesClient({
               >
                 <div
                   data-testid={`umrah-card-${pkg.slug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#2563EB] hover:shadow-xl"
                 >
-                  <div className="relative h-52 overflow-hidden bg-[#062B5B]">
-                    <Image
-                      src={pkg.coverImage || "/images/demo/hero-umrah.webp"}
-                      alt={title}
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 33vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                      <Badge variant="navy">{pkg.durationDays} {locale === "bn" ? "দিন" : "Days"}</Badge>
-                      {pkg.isDemo && <Badge variant="warning">Sample Reference</Badge>}
-                    </div>
-                  </div>
+                  <div className={`h-1.5 w-full bg-gradient-to-r ${topBarClass}`} />
 
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="text-xs font-semibold text-[#0057D9]">
-                      {localizeField(pkg.travelMonth, locale)}
-                    </div>
-                    <h3 className="mt-1 text-lg font-bold text-[#0F172A]">{title}</h3>
-
-                    <div className="mt-4 space-y-2 text-xs text-[#64748B]">
-                      <div className="flex items-center gap-2">
-                        <Plane className="h-4 w-4 shrink-0 text-[#0057D9]" />
-                        <span>
-                          {localizeField(pkg.airline, locale)} ({pkg.flightType === "direct" ? "Direct" : "Transit"})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 shrink-0 text-[#0057D9]" />
-                        <span>
-                          Makkah: {pkg.makkahDistanceMeters}m • Madinah: {pkg.madinahDistanceMeters}m
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Utensils className="h-4 w-4 shrink-0 text-[#0057D9]" />
-                        <span>{localizeField(pkg.bengaliMealInfo, locale)}</span>
-                      </div>
-                    </div>
-
-                    {/* Special Inclusions Pills */}
-                    <div className="mt-4 flex flex-wrap gap-1.5 text-[11px]">
-                      {pkg.umrahTraining && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
-                          <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Training
-                        </span>
-                      )}
-                      {pkg.cityTourZiyarah && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
-                          <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Ziyarah
-                        </span>
-                      )}
-                      {pkg.daeeGuide && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
-                          <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Da&apos;ee Guide
-                        </span>
-                      )}
-                      {pkg.giftPack && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
-                          <Gift className="h-3 w-3 text-[#0057D9]" /> Shukran Gift Pack
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-auto pt-5">
-                      <div className="mb-3 flex items-baseline justify-between border-t border-[#E2E8F0] pt-4">
-                        <div>
-                          <span className="block text-[11px] text-[#64748B]">
-                            {locale === "bn" ? "প্যাকেজ মূল্য" : "Package Fare"}
+                  {/* Entire card top body clicks directly into standalone landing page */}
+                  <Link
+                    href={`/${locale}/umrah/${pkg.slug}`}
+                    className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-[#0057D9]"
+                  >
+                    <div className="relative h-52 overflow-hidden bg-[#062B5B]">
+                      <Image
+                        src={pkg.coverImage || "/images/demo/hero-umrah.webp"}
+                        alt={title}
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 33vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#062B5B]/75 to-transparent" />
+                      <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                        <Badge variant="navy">{pkg.durationDays} {locale === "bn" ? "দিন" : "Days"}</Badge>
+                        {tierBadge && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-[#0057D9] shadow-xs">
+                            <Sparkles className="h-3 w-3" />
+                            {tierBadge}
                           </span>
-                          {pkg.publicDepartures && pkg.publicDepartures.length > 0 ? (
-                            pkg.publicDepartures[0]?.isSoldOut ? (
-                              <span
-                                data-testid={`umrah-soldout-${pkg.slug}`}
-                                className="inline-block rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700"
-                              >
-                                {locale === "bn" ? "আসন পূর্ণ (Sold Out)" : "Sold Out"}
-                              </span>
-                            ) : (
-                              <span
-                                data-testid={`umrah-seats-${pkg.slug}`}
-                                className="text-[11px] font-semibold text-emerald-700"
-                              >
-                                {pkg.publicDepartures[0]?.availableSeats}{" "}
-                                {locale === "bn" ? "টি সিট খালি" : "seats available"}
-                              </span>
-                            )
-                          ) : (
-                            <span className="text-[11px] font-semibold text-emerald-700">
-                              {pkg.availableCapacity} {locale === "bn" ? "আসন" : "capacity"}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xl font-extrabold text-[#0057D9]">
-                          {formatCurrency(pkg.price, pkg.currency, locale)}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        <Link
-                          href={`/${locale}/umrah/${pkg.slug}`}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#EFF6FF]"
-                        >
-                          <span>{locale === "bn" ? "বিস্তারিত" : "Details"}</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                        {pkg.publicDepartures &&
-                        pkg.publicDepartures.length > 0 &&
-                        pkg.publicDepartures.every((d) => d.isSoldOut) ? (
-                          <Button
-                            size="sm"
-                            disabled
-                            className="h-9 cursor-not-allowed bg-slate-200 px-2 text-xs text-slate-500"
-                          >
-                            <span>{locale === "bn" ? "পূর্ণ" : "Sold Out"}</span>
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => setBookingPkg(pkg)}
-                            className="h-9 px-2 text-xs"
-                          >
-                            <CalendarCheck className="h-3.5 w-3.5" />
-                            <span>{locale === "bn" ? "বুক" : "Book"}</span>
-                          </Button>
                         )}
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#15803D] px-2 text-xs font-bold text-white hover:bg-[#166534]"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>WA</span>
-                        </a>
+                        {pkg.isDemo && <Badge variant="warning">Sample Reference</Badge>}
                       </div>
                     </div>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#0057D9]">
+                        <Calendar className="h-3.5 w-3.5 shrink-0" />
+                        <span>{dateLabel}</span>
+                      </div>
+                      <h3 className="mt-1.5 text-lg font-extrabold leading-snug text-[#062B5B] transition-colors group-hover:text-[#0057D9]">
+                        {title}
+                      </h3>
+
+                      <div className="mt-3.5 space-y-2 text-xs text-[#475569]">
+                        <div className="flex items-start gap-2">
+                          <Plane className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0057D9]" />
+                          <span>{flightInfo}</span>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                          <span>
+                            <strong>Makkah:</strong> {makkahInfo} • <strong>Madinah:</strong> {madinahInfo}
+                          </span>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <Utensils className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+                          <span>{localizeField(pkg.bengaliMealInfo, locale)}</span>
+                        </div>
+                      </div>
+
+                      {/* Special Inclusions Pills */}
+                      <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px]">
+                        {pkg.umrahTraining && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
+                            <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Training
+                          </span>
+                        )}
+                        {pkg.cityTourZiyarah && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
+                            <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Ziyarah
+                          </span>
+                        )}
+                        {pkg.daeeGuide && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
+                            <CheckCircle2 className="h-3 w-3 text-[#0057D9]" /> Da&apos;ee Guide
+                          </span>
+                        )}
+                        {pkg.giftPack && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2 py-1 font-medium text-[#062B5B]">
+                            <Gift className="h-3 w-3 text-[#0057D9]" /> Shukran Gift Pack
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Dual-Tier Pricing (Premium + Standard when configured) */}
+                      <div className="mt-auto pt-4">
+                        <div className="border-t border-[#E2E8F0] pt-3.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div>
+                              <span className="block text-[11px] font-semibold text-[#64748B]">
+                                {pkg.standardPrice
+                                  ? locale === "bn"
+                                    ? "প্রিমিয়াম প্যাকেজ"
+                                    : "Premium Package"
+                                  : locale === "bn"
+                                    ? "প্যাকেজ মূল্য"
+                                    : "Package Fare"}
+                              </span>
+                              {pkg.publicDepartures && pkg.publicDepartures.length > 0 ? (
+                                pkg.publicDepartures[0]?.isSoldOut ? (
+                                  <span
+                                    data-testid={`umrah-soldout-${pkg.slug}`}
+                                    className="inline-block rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700"
+                                  >
+                                    {locale === "bn" ? "আসন পূর্ণ (Sold Out)" : "Sold Out"}
+                                  </span>
+                                ) : (
+                                  <span
+                                    data-testid={`umrah-seats-${pkg.slug}`}
+                                    className="text-[11px] font-semibold text-emerald-700"
+                                  >
+                                    {pkg.publicDepartures[0]?.availableSeats}{" "}
+                                    {locale === "bn" ? "টি সিট খালি" : "seats available"}
+                                  </span>
+                                )
+                              ) : (
+                                <span className="text-[11px] font-semibold text-emerald-700">
+                                  {pkg.availableCapacity} {locale === "bn" ? "আসন" : "capacity"}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xl font-extrabold text-[#0057D9]">
+                              {formatCurrency(pkg.price, pkg.currency, locale)}
+                            </span>
+                          </div>
+
+                          {pkg.standardPrice ? (
+                            <div className="mt-2 flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-1.5 text-xs">
+                              <span className="font-semibold text-[#64748B]">
+                                {locale === "bn" ? "স্ট্যান্ডার্ড:" : "Standard:"}{" "}
+                                {pkg.standardPriceNote && localizeField(pkg.standardPriceNote, locale)
+                                  ? `(${localizeField(pkg.standardPriceNote, locale)})`
+                                  : ""}
+                              </span>
+                              <span className="font-extrabold text-[#062B5B]">
+                                {formatCurrency(pkg.standardPrice, pkg.currency, locale)}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+
+                  <div className="grid grid-cols-3 gap-2 px-5 pb-5">
+                    <Link
+                      href={`/${locale}/umrah/${pkg.slug}`}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-2 text-xs font-bold text-[#0057D9] transition-colors hover:bg-[#0057D9] hover:text-white"
+                    >
+                      <span>{locale === "bn" ? "বিস্তারিত" : "Details"}</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                    {pkg.publicDepartures &&
+                    pkg.publicDepartures.length > 0 &&
+                    pkg.publicDepartures.every((d) => d.isSoldOut) ? (
+                      <Button
+                        size="sm"
+                        disabled
+                        className="h-9 cursor-not-allowed bg-slate-200 px-2 text-xs text-slate-500"
+                      >
+                        <span>{locale === "bn" ? "পূর্ণ" : "Sold Out"}</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => setBookingPkg(pkg)}
+                        className="h-9 px-2 text-xs"
+                      >
+                        <CalendarCheck className="h-3.5 w-3.5" />
+                        <span>{locale === "bn" ? "বুক" : "Book"}</span>
+                      </Button>
+                    )}
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#15803D] px-2 text-xs font-bold text-white hover:bg-[#166534]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>WA</span>
+                    </a>
                   </div>
                 </div>
               </ScrollReveal>

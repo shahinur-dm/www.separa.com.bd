@@ -1,9 +1,9 @@
 import crypto from "crypto";
 import { cookies, headers } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
-import { AdminUser, Role, Session, ActivityLog } from "@/models/auth";
-import { hashToken } from "@/lib/security/crypto";
+import { AdminUser, Role, Permission, Session, ActivityLog } from "@/models/auth";
+import { hashPassword, hashToken } from "@/lib/security/crypto";
 import { DEFAULT_ROLES, hasPermission, PERMISSION_KEYS, type PermissionKey } from "./permissions";
 
 export const SESSION_COOKIE_NAME = "shukran_admin_session";
@@ -35,28 +35,68 @@ export async function createAdminSession(userId: string, ipAddress: string, user
   return rawToken;
 }
 
-function shouldUseSecureCookie() {
+function isHttpsRequest(request?: NextRequest): boolean {
+  if (request) {
+    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+    if (forwardedProto) return forwardedProto === "https";
+    return request.nextUrl.protocol === "https:";
+  }
   return (
     process.env.NODE_ENV === "production" &&
     (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://")
   );
 }
 
-export function attachSessionCookie(res: NextResponse, rawToken: string) {
+export async function ensureConfiguredAdminUser(): Promise<void> {
+  await connectDB();
+
+  const existingRoleCount = await Role.countDocuments();
+  if (existingRoleCount === 0) {
+    for (const key of PERMISSION_KEYS) {
+      await Permission.updateOne(
+        { key },
+        { $setOnInsert: { key, label: key.replace(/_/g, " ").toUpperCase(), description: `Allows ${key}` } },
+        { upsert: true }
+      );
+    }
+    for (const role of DEFAULT_ROLES) {
+      await Role.updateOne({ slug: role.slug }, { $setOnInsert: { ...role, isSystem: true } }, { upsert: true });
+    }
+  }
+
+  const existingAdmins = await AdminUser.countDocuments();
+  if (existingAdmins === 0) {
+    const initEmail = (process.env.INITIAL_ADMIN_EMAIL || "").trim().toLowerCase();
+    const initPassword = process.env.INITIAL_ADMIN_PASSWORD || "";
+    const initName = (process.env.INITIAL_ADMIN_NAME || "Super Administrator").trim();
+    if (initEmail && initPassword.length >= 8) {
+      await AdminUser.create({
+        name: initName,
+        email: initEmail,
+        passwordHash: await hashPassword(initPassword),
+        roleSlug: "super-admin",
+        roleName: "Super Admin",
+        isActive: true,
+      });
+    }
+  }
+}
+
+export function attachSessionCookie(res: NextResponse, rawToken: string, request?: NextRequest) {
   res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: shouldUseSecureCookie(),
+    secure: isHttpsRequest(request),
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });
 }
 
-export function clearSessionCookie(res: NextResponse) {
+export function clearSessionCookie(res: NextResponse, request?: NextRequest) {
   res.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: shouldUseSecureCookie(),
+    secure: isHttpsRequest(request),
     path: "/",
     maxAge: 0,
   });

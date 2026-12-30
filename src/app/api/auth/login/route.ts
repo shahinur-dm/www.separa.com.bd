@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { connectDB } from "@/lib/db";
+import { ensureConnectedAndSeeded } from "@/lib/public-data";
 import { AdminUser, ActivityLog } from "@/models/auth";
 import { loginSchema } from "@/lib/validation/schemas";
 import { verifyPassword } from "@/lib/security/crypto";
 import { checkRateLimit } from "@/lib/security/rate-limit";
-import { attachSessionCookie, createAdminSession } from "@/lib/auth/session";
+import {
+  attachSessionCookie,
+  createAdminSession,
+  ensureConfiguredAdminUser,
+} from "@/lib/auth/session";
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,8 +27,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid email or password format." }, { status: 400 });
     }
 
-    await connectDB();
-    const email = parsed.data.email.toLowerCase();
+    await ensureConnectedAndSeeded().catch(() => {});
+    await ensureConfiguredAdminUser();
+    const email = parsed.data.email.trim().toLowerCase();
     const user = await AdminUser.findOne({ email });
 
     if (!user || !user.isActive) {
@@ -56,15 +61,19 @@ export async function POST(request: NextRequest) {
     const userAgent = request.headers.get("user-agent") || "";
     const token = await createAdminSession(String(user._id), ip, userAgent);
 
-    await ActivityLog.create({
-      actorId: user._id,
-      actorEmail: user.email,
-      actorRole: user.roleSlug,
-      action: "LOGIN",
-      module: "auth",
-      summary: `Admin login: ${user.email}`,
-      ipAddress: ip,
-    });
+    try {
+      await ActivityLog.create({
+        actorId: user._id,
+        actorEmail: user.email,
+        actorRole: user.roleSlug,
+        action: "LOGIN",
+        module: "auth",
+        summary: `Admin login: ${user.email}`,
+        ipAddress: ip,
+      });
+    } catch {
+      // Never block valid admin login if audit log insert fails transiently
+    }
 
     const response = NextResponse.json({
       user: {
@@ -75,7 +84,7 @@ export async function POST(request: NextRequest) {
         roleName: user.roleName,
       },
     });
-    attachSessionCookie(response, token);
+    attachSessionCookie(response, token, request);
     return response;
   } catch (err) {
     console.error("Login error:", err);

@@ -35,6 +35,7 @@ import {
   BlogCategory,
 } from "@/models";
 import { seedInitialBlogs } from "@/lib/blog-seed";
+import { seedExpandedPilgrimagePackages } from "@/lib/pilgrimage-packages-seed";
 import { DEFAULT_PAGE_CONFIGS } from "@/lib/page-config-defaults";
 import {
   DEFAULT_HERO_SERVICES,
@@ -134,6 +135,9 @@ async function runIdempotentPortalUpgrade() {
 
   // 8. Seed initial blog categories & 6 bilingual demo articles (idempotent)
   await seedInitialBlogs();
+
+  // 9. Ensure 4th Hajj package & Ramadan/Custom Umrah special packages exist (idempotent)
+  await seedExpandedPilgrimagePackages();
 }
 
 export async function ensureConnectedAndSeeded() {
@@ -149,12 +153,13 @@ export async function ensureConnectedAndSeeded() {
     }
     await seedingPromise;
   } else {
-    const [pageCfgCount, heroSvcCount, quickLinkCount, blogNavCount, settingsDoc] = await Promise.all([
+    const [pageCfgCount, heroSvcCount, quickLinkCount, blogNavCount, settingsDoc, hajjCount] = await Promise.all([
       PageConfig.countDocuments(),
       Service.countDocuments({ placement: "hero-shortcut" }),
       Navigation.countDocuments({ location: "footer-quick-link" }),
       Navigation.countDocuments({ location: "header", href: "/blog" }),
-      WebsiteSettings.findOne({ key: "primary" }).select("blogSeeded").lean(),
+      WebsiteSettings.findOne({ key: "primary" }).select("blogSeeded pilgrimageV2Seeded").lean(),
+      HajjPackage.countDocuments(),
     ]);
     if (pageCfgCount === 0) {
       for (const cfg of DEFAULT_PAGE_CONFIGS) {
@@ -165,7 +170,14 @@ export async function ensureConnectedAndSeeded() {
         );
       }
     }
-    if (heroSvcCount === 0 || quickLinkCount === 0 || blogNavCount === 0 || !settingsDoc?.blogSeeded) {
+    if (
+      heroSvcCount === 0 ||
+      quickLinkCount === 0 ||
+      blogNavCount === 0 ||
+      !settingsDoc?.blogSeeded ||
+      !settingsDoc?.pilgrimageV2Seeded ||
+      hajjCount < 4
+    ) {
       if (!upgradePromise) {
         upgradePromise = runIdempotentPortalUpgrade().finally(() => {
           upgradePromise = null;
